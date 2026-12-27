@@ -7,7 +7,7 @@ export type OpeningKind = "window" | "door" | "gate" | "tech" | "vent";
 export type CurrencyCode = "KZT" | "RUB" | "USD" | "EUR";
 
 export type ViewMode = "full" | "frame" | "panels" | "transparent";
-export type CameraPreset = "iso" | "front" | "back" | "left" | "right" | "top";
+export type CameraPreset = "iso" | "front" | "back" | "left" | "right" | "top" | "human_eye" | "road_approach" | "parking_view";
 
 export interface GeometryConfig {
   length_m: number;

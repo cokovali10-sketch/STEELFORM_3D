@@ -196,7 +196,7 @@ export function TopBar() {
           title="Site & Environment Studio v4.0 (участок, дороги, техника, сезоны, AI)"
         >
           <MapPin className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">Участок v4</span>
+          <span className="hidden lg:inline">Участок v4.1</span>
         </button>
 
         <button

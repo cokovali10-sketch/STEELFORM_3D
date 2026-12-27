@@ -5,17 +5,29 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { DimensionLines3D } from "@/components/scene/DimensionLines3D";
+import { HdriEnvironment3D } from "@/components/scene/HdriEnvironment3D";
 import { Openings3D } from "@/components/scene/Openings3D";
 import { SandwichPanels3D } from "@/components/scene/SandwichPanels3D";
 import { SiteEnvironment3D } from "@/components/scene/SiteEnvironment3D";
 import { SteelFrame3D } from "@/components/scene/SteelFrame3D";
+import { WeatherEffects3D } from "@/components/scene/WeatherEffects3D";
 import { useConfigStore } from "@/store/useConfigStore";
 import { useSiteStore } from "@/store/useSiteStore";
 
-let snapshotFn: (() => string | null) | null = null;
+let snapshotFn: ((mime?: "image/png" | "image/jpeg", quality?: number) => string | null) | null = null;
+let poseGetterFn: (() => { position: [number, number, number]; target: [number, number, number]; fov: number } | null) | null = null;
+let poseSetterFn: ((pos: [number, number, number], target: [number, number, number], fov?: number) => void) | null = null;
 
-export function captureSceneSnapshot(): string | null {
-  return snapshotFn ? snapshotFn() : null;
+export function captureSceneSnapshot(mime: "image/png" | "image/jpeg" = "image/png", quality = 0.92): string | null {
+  return snapshotFn ? snapshotFn(mime, quality) : null;
+}
+
+export function getCurrentCameraPose() {
+  return poseGetterFn ? poseGetterFn() : null;
+}
+
+export function applyCameraPose(pos: [number, number, number], target: [number, number, number], fov = 40) {
+  if (poseSetterFn) poseSetterFn(pos, target, fov);
 }
 
 function CameraController() {
@@ -24,19 +36,56 @@ function CameraController() {
   const preset = useConfigStore((s) => s.cameraPreset);
   const trigger = useConfigStore((s) => s.cameraTrigger);
   const config = useConfigStore((s) => s.config);
+  const quality = useSiteStore((s) => s.quality);
+  const setRenderStats = useSiteStore((s) => s.setRenderStats);
 
   useEffect(() => {
-    snapshotFn = () => {
+    snapshotFn = (mime = "image/png", q = 0.92) => {
       try {
-        return gl.domElement.toDataURL("image/png");
+        return gl.domElement.toDataURL(mime, q);
       } catch {
         return null;
       }
     };
+    poseGetterFn = () => {
+      const t = controlsRef.current?.target;
+      return {
+        position: [Number(camera.position.x.toFixed(2)), Number(camera.position.y.toFixed(2)), Number(camera.position.z.toFixed(2))],
+        target: t ? [Number(t.x.toFixed(2)), Number(t.y.toFixed(2)), Number(t.z.toFixed(2))] : [0, 2, 0],
+        fov: "fov" in camera ? Number((camera as { fov: number }).fov) : 40,
+      };
+    };
+    poseSetterFn = (pos, target, fov = 40) => {
+      camera.position.set(pos[0], pos[1], pos[2]);
+      if ("fov" in camera) {
+        (camera as { fov: number; updateProjectionMatrix: () => void }).fov = fov;
+        (camera as { updateProjectionMatrix: () => void }).updateProjectionMatrix();
+      }
+      if (controlsRef.current) {
+        controlsRef.current.target.set(target[0], target[1], target[2]);
+        controlsRef.current.update();
+      }
+    };
     return () => {
       snapshotFn = null;
+      poseGetterFn = null;
+      poseSetterFn = null;
     };
-  }, [gl]);
+  }, [gl, camera]);
+
+  // Periodically expose real WebGL gl.info metrics for Performance Report & UI
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setRenderStats({
+        drawCalls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        qualityActive: quality,
+      });
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [gl, quality, setRenderStats]);
 
   useEffect(() => {
     const { length_m: L, width_m: W, eave_height_m: H } = config.geometry;
@@ -49,12 +98,15 @@ function CameraController() {
       left: [-dist * 1.15, targetY + 1.5, 0],
       right: [dist * 1.15, targetY + 1.5, 0],
       top: [0.01, dist * 1.75, 0.01],
+      human_eye: [W * 0.35, 1.7, L * 0.5 + 14],
+      road_approach: [-W * 0.65, 4.2, L * 0.5 + 28],
+      parking_view: [-W * 0.95, 3.2, L * 0.45 + 10],
     };
     const [x, y, z] = positions[preset] || positions.iso;
     camera.position.set(x, y, z);
-    camera.lookAt(0, targetY, 0);
+    camera.lookAt(0, preset === "human_eye" ? 2.4 : targetY, 0);
     if (controlsRef.current) {
-      controlsRef.current.target.set(0, targetY, 0);
+      controlsRef.current.target.set(0, preset === "human_eye" ? 2.4 : targetY, 0);
       controlsRef.current.update();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,7 +118,7 @@ function CameraController() {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      maxPolarAngle={Math.PI / 2 - 0.03}
+      maxPolarAngle={Math.PI / 2 - 0.02}
       minDistance={5}
       maxDistance={260}
     />
@@ -78,14 +130,20 @@ export function BuildingScene() {
   const theme = useConfigStore((s) => s.theme);
   const timeOfDay = useSiteStore((s) => s.time_of_day);
   const season = useSiteStore((s) => s.season);
+  const weather = useSiteStore((s) => s.weather);
+  const quality = useSiteStore((s) => s.quality);
   const siteEnabled = useSiteStore((s) => s.enabled);
 
   const isLight = theme === "light";
+  const shadowSize = quality === "low" ? 512 : quality === "high" || quality === "ultra" ? 2048 : 1024;
+  const dpr: [number, number] = quality === "low" ? [1, 1] : quality === "ultra" ? [1, 2] : [1, 1.5];
 
-  // Dynamic sky & sun color from Time of Day + Season + UI Theme
   const env = (() => {
     if (timeOfDay === "night") {
-      return { bg: "#09111F", hemiSky: "#475569", hemiGround: "#0F172A", hemiInt: 0.42, sunInt: 0.55, sunColor: "#93C5FD", sunPos: [-30, 36, -28] as [number, number, number] };
+      return { bg: "#09111F", hemiSky: "#475569", hemiGround: "#0F172A", hemiInt: 0.45, sunInt: 0.55, sunColor: "#93C5FD", sunPos: [-30, 36, -28] as [number, number, number] };
+    }
+    if (timeOfDay === "blue_hour") {
+      return { bg: "#0F1D38", hemiSky: "#60A5FA", hemiGround: "#0F172A", hemiInt: 0.65, sunInt: 0.8, sunColor: "#93C5FD", sunPos: [-50, 14, -20] as [number, number, number] };
     }
     if (timeOfDay === "sunset" || timeOfDay === "golden") {
       return { bg: isLight ? "#F6C89F" : "#2D1E22", hemiSky: "#FDBA74", hemiGround: "#1E293B", hemiInt: 0.9, sunInt: 2.0, sunColor: "#FB923C", sunPos: [-65, 18, 22] as [number, number, number] };
@@ -93,10 +151,9 @@ export function BuildingScene() {
     if (timeOfDay === "evening") {
       return { bg: isLight ? "#B6C4D8" : "#121A2A", hemiSky: "#94A3B8", hemiGround: "#1E293B", hemiInt: 0.72, sunInt: 1.15, sunColor: "#FED7AA", sunPos: [55, 22, -25] as [number, number, number] };
     }
-    if (timeOfDay === "morning") {
+    if (timeOfDay === "morning" || timeOfDay === "afternoon") {
       return { bg: isLight ? "#DCEAF7" : "#101826", hemiSky: "#E0F2FE", hemiGround: "#334155", hemiInt: 1.1, sunInt: 1.9, sunColor: "#FEF3C7", sunPos: [60, 28, 30] as [number, number, number] };
     }
-    // Noon
     if (season === "winter" && isLight) {
       return { bg: "#DCE8F5", hemiSky: "#FFFFFF", hemiGround: "#CBD5E1", hemiInt: 1.3, sunInt: 2.2, sunColor: "#F0F9FF", sunPos: [40, 52, 32] as [number, number, number] };
     }
@@ -111,6 +168,9 @@ export function BuildingScene() {
     };
   })();
 
+  const fogNear = weather === "fog" ? 32 : weather === "heavy_rain" ? 55 : 125;
+  const fogFar = weather === "fog" ? 135 : weather === "heavy_rain" ? 185 : 290;
+
   const floorColor = isLight ? "#DCE3EC" : "#10141C";
   const cellColor = isLight ? "#C1CBD9" : "#1E2532";
   const sectionColor = isLight ? "#94A3B8" : "#2E3748";
@@ -118,22 +178,24 @@ export function BuildingScene() {
   return (
     <div className="relative w-full h-full transition-colors duration-300" style={{ backgroundColor: env.bg }}>
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows="percentage"
+        dpr={dpr}
         camera={{ fov: 40, near: 0.2, far: 500, position: [48, 30, 52] }}
-        gl={{ antialias: true, preserveDrawingBuffer: true, localClippingEnabled: true }}
+        gl={{ antialias: quality !== "low", preserveDrawingBuffer: true, localClippingEnabled: true }}
         onPointerMissed={() => setSelected(null)}
       >
         <color attach="background" args={[env.bg]} />
-        <fog attach="fog" args={[env.bg, 125, 290]} />
+        <fog attach="fog" args={[env.bg, fogNear, fogFar]} />
+
+        <HdriEnvironment3D />
 
         <hemisphereLight args={[env.hemiSky, env.hemiGround, env.hemiInt]} />
         <directionalLight
           position={env.sunPos}
           intensity={env.sunInt}
           color={env.sunColor}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
+          castShadow={quality !== "low"}
+          shadow-mapSize={[shadowSize, shadowSize]}
           shadow-camera-left={-85}
           shadow-camera-right={85}
           shadow-camera-top={85}
@@ -166,6 +228,7 @@ export function BuildingScene() {
         <ContactShadows position={[0, 0.01, 0]} opacity={timeOfDay === "night" ? 0.6 : isLight ? 0.28 : 0.45} scale={140} blur={1.8} far={30} color="#000000" />
 
         <SiteEnvironment3D />
+        <WeatherEffects3D />
         <SteelFrame3D />
         <SandwichPanels3D />
         <Openings3D />
@@ -174,7 +237,7 @@ export function BuildingScene() {
       </Canvas>
 
       <div className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-md bg-obsidian/70 backdrop-blur border border-white/10 text-[10px] tracking-wider uppercase text-steel-400">
-        STEELFORM v4.0 · Site & Environment Studio
+        STEELFORM v4.1 · Photorealistic Environment Studio
       </div>
     </div>
   );

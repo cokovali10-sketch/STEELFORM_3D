@@ -82,3 +82,15 @@
 - Полный подъём стропильной балки для `flat`.
 - Корректный подсчёт `0` панелей при полностью открытой стене (`net_area == 0`).
 - Перекрытие модальных окон 3D-метками Drei `<Html>` и ошибка `removeChild` при размонтировании порталов.
+
+
+## [4.1.0] — 2026-12-27 — Photorealistic Environment & Asset Intelligence
+
+- **Real HDRI / EXR Pipeline (`hdriEngine.ts`, `HdriEnvironment3D.tsx`):** 11 локально генерируемых floating-point equirectangular HDR-окружений через `PMREMGenerator` (без фиктивных внешних URL), поддержка загрузки пользовательских `.hdr`/`.exr` (`RGBELoader`/`EXRLoader`), поворот/интенсивность/экспозиция/размытие фона и корректный `.dispose()` GPU-ресурсов.
+- **Extended Asset Library (27 CC0-ассетов + `.glb`/`.gltf`):** добавлены комбайн, опрыскиватель, пресс-подборщик, телескопический и фронтальный погрузчики, экскаватор, пикап, фургон, автобус, резервуар ГСМ, HVAC, навес, шлагбаум; честная пометка `dimensions_verified: false` и реальный `CustomGlbAsset` (`GLTFLoader` с нормализацией pivot, проверкой `Box3`/`NaN` и fallback).
+- **Advanced Terrain Editor (`terrainEngine.ts`):** настоящий `PlaneGeometry` `heightmap` (`21×21`), пресеты (`flat`, `gentle_slope`, `hills`, `basin`), кисть (`raise`, `lower`, `flatten`, `smooth`), загрузка PNG heightmap, 10 покрытий, посадка объектов/дорог/парковок на высоту рельефа, hypsometric карта высот и `POST /api/v4/terrain/validate`.
+- **Weather & Day/Night Engine:** 7 режимов погоды (частицы дождя/снега с масштабированием по `quality`), 8 режимов времени суток, фары техники ночью.
+- **Rendering Pipeline & Performance:** `ACESFilmicToneMapping`, `SRGBColorSpace`, 4 графических профиля (`low`/`medium`/`high`/`ultra`), живые метрики `gl.info` и [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+- **Client Presentation Studio:** 8 пресетов камер (вкл. `human_eye`, `road_approach`, `parking_view`), сохранение/восстановление камер, экспорт PNG/JPEG и реальный A4 landscape PDF (`POST /api/v4/presentation/pdf`).
+- **Context-Aware AI & Inspector v4.1:** команды с контекстом здания/участка, `preview_plan` + подтверждение, 3 варианта окружения, расширенный инспектор с фильтрами `error`/`warning`/`info` и рекомендациями.
+- **Schema Migration:** `steelform_site_v4` мигрирует на `schema_version: 2` без потери проектов v3.0/v4.0.

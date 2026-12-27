@@ -1,30 +1,67 @@
 "use client";
 
 import { create } from "zustand";
+import { createFlatHeightmap, DEFAULT_GRID_SIZE, generateTerrainPreset } from "@/lib/terrainEngine";
 import type {
+  HdriPresetId,
+  HdriSettings,
   ParkingItem,
+  PbrOverride,
   QualityTier,
+  RenderStats,
   RoadItem,
+  SavedCamera,
   Season,
   SiteAssetItem,
   SiteAssetKind,
   SiteState,
   SkyPreset,
+  TerrainMaterial,
   TerrainMode,
+  TerrainPreset,
   TimeOfDay,
+  WeatherMode,
 } from "@/types/site";
 
 const SITE_KEY = "steelform_site_v4";
 
+const DEFAULT_HDRI: HdriSettings = {
+  enabled: true,
+  preset: "clear_sky",
+  rotation_deg: 0,
+  intensity: 1.0,
+  exposure: 1.02,
+  blur: 0.0,
+  show_background: true,
+  bg_brightness: 1.0,
+  custom_name: null,
+};
+
 const DEFAULT_SITE: SiteState = {
+  schema_version: 2,
   enabled: true,
   width_m: 96,
   length_m: 108,
   terrain_mode: "industrial",
   season: "summer",
+  weather: "clear",
   time_of_day: "noon",
   sky_preset: "clear",
   quality: "medium",
+  hdri: DEFAULT_HDRI,
+  terrain: {
+    preset: "flat",
+    grid_size: DEFAULT_GRID_SIZE,
+    heightmap: createFlatHeightmap(DEFAULT_GRID_SIZE),
+    material: "concrete",
+    show_height_map: false,
+  },
+  ground_pbr: {
+    metalness: 0.04,
+    roughness: 0.94,
+    emissive_intensity: 0.0,
+    opacity: 1.0,
+  },
   roads: [
     { id: "rd-init-1", name: "Подъездная дорога", surface: "asphalt", x: 0, z: 33, width_m: 8, length_m: 70, rotation_deg: 90 },
   ],
@@ -39,31 +76,69 @@ const DEFAULT_SITE: SiteState = {
     { id: "init-t1", kind: "tree_conifer", x: -34, z: -18, rot_y: 0, color: "#1F5E3B" },
     { id: "init-t2", kind: "tree_deciduous", x: 34, z: -16, rot_y: 0.7, color: "#2F855A" },
   ],
+  saved_cameras: [],
 };
 
 function persist(s: SiteState) {
   try {
-    localStorage.setItem(SITE_KEY, JSON.stringify(s));
+    // Strip transient blob: URLs before saving to localStorage
+    const safeAssets = s.assets.map((a) => (a.glb_url?.startsWith("blob:") ? { ...a, glb_url: undefined } : a));
+    const payload: SiteState = {
+      schema_version: 2,
+      enabled: s.enabled,
+      width_m: s.width_m,
+      length_m: s.length_m,
+      terrain_mode: s.terrain_mode,
+      season: s.season,
+      weather: s.weather,
+      time_of_day: s.time_of_day,
+      sky_preset: s.sky_preset,
+      quality: s.quality,
+      hdri: s.hdri,
+      terrain: s.terrain,
+      ground_pbr: s.ground_pbr,
+      roads: s.roads,
+      parking: s.parking,
+      assets: safeAssets,
+      saved_cameras: s.saved_cameras,
+    };
+    localStorage.setItem(SITE_KEY, JSON.stringify(payload));
   } catch {
     // ignore storage errors
   }
 }
 
 interface SiteStore extends SiteState {
+  // Transient runtime state (not persisted)
+  customHdriFile: File | null;
+  customHdriError: string | null;
+  renderStats: RenderStats;
+
   setEnabled: (enabled: boolean) => void;
   setTerrainSize: (w: number, l: number) => void;
   setTerrainMode: (mode: TerrainMode) => void;
+  setTerrainPreset: (preset: TerrainPreset) => void;
+  setTerrainHeightmap: (heightmap: number[]) => void;
+  setTerrainMaterial: (material: TerrainMaterial) => void;
+  setShowHeightMap: (show: boolean) => void;
+  setGroundPbr: (patch: Partial<PbrOverride>) => void;
   setSeason: (season: Season) => void;
+  setWeather: (weather: WeatherMode) => void;
   setTimeOfDay: (t: TimeOfDay) => void;
   setSkyPreset: (sky: SkyPreset) => void;
   setQuality: (q: QualityTier) => void;
+  setHdri: (patch: Partial<HdriSettings>) => void;
+  setCustomHdriFile: (file: File | null, error?: string | null) => void;
+  setRenderStats: (stats: RenderStats) => void;
   addRoad: (road: RoadItem) => void;
   removeRoad: (id: string) => void;
   addParking: (pk: ParkingItem) => void;
   removeParking: (id: string) => void;
-  addAsset: (kind: SiteAssetKind, x?: number, z?: number, color?: string) => void;
+  addAsset: (kind: SiteAssetKind, x?: number, z?: number, color?: string, extra?: Partial<SiteAssetItem>) => void;
   updateAsset: (id: string, patch: Partial<SiteAssetItem>) => void;
   removeAsset: (id: string) => void;
+  saveCamera: (cam: SavedCamera) => void;
+  removeCamera: (id: string) => void;
   loadSite: (next: Partial<SiteState>) => void;
   hydrate: () => void;
   applyAiOperations: (ops: Array<Record<string, unknown>>) => void;
@@ -71,6 +146,9 @@ interface SiteStore extends SiteState {
 
 export const useSiteStore = create<SiteStore>((set, get) => ({
   ...DEFAULT_SITE,
+  customHdriFile: null,
+  customHdriError: null,
+  renderStats: { drawCalls: 0, triangles: 0, geometries: 0, textures: 0, qualityActive: "medium" },
 
   hydrate: () => {
     try {
@@ -78,7 +156,23 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SiteState>;
         if (parsed && Array.isArray(parsed.assets)) {
-          set((s) => ({ ...s, ...parsed }));
+          set((s) => ({
+            ...s,
+            ...parsed,
+            schema_version: 2,
+            hdri: { ...DEFAULT_HDRI, ...(parsed.hdri || {}) },
+            weather: parsed.weather || "clear",
+            terrain: {
+              ...DEFAULT_SITE.terrain,
+              ...(parsed.terrain || {}),
+              heightmap:
+                parsed.terrain?.heightmap && parsed.terrain.heightmap.length === (parsed.terrain.grid_size || DEFAULT_GRID_SIZE) ** 2
+                  ? parsed.terrain.heightmap
+                  : createFlatHeightmap(DEFAULT_GRID_SIZE),
+            },
+            ground_pbr: { ...DEFAULT_SITE.ground_pbr, ...(parsed.ground_pbr || {}) },
+            saved_cameras: Array.isArray(parsed.saved_cameras) ? parsed.saved_cameras : [],
+          }));
         }
       }
     } catch {
@@ -89,10 +183,64 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
   setEnabled: (enabled) => set((s) => { const n = { ...s, enabled }; persist(n); return { enabled }; }),
   setTerrainSize: (width_m, length_m) => set((s) => { const n = { ...s, width_m, length_m }; persist(n); return { width_m, length_m }; }),
   setTerrainMode: (terrain_mode) => set((s) => { const n = { ...s, terrain_mode }; persist(n); return { terrain_mode }; }),
+
+  setTerrainPreset: (preset) =>
+    set((s) => {
+      const terrain = { ...s.terrain, preset, heightmap: generateTerrainPreset(preset, s.terrain.grid_size) };
+      persist({ ...s, terrain });
+      return { terrain };
+    }),
+
+  setTerrainHeightmap: (heightmap) =>
+    set((s) => {
+      const terrain = { ...s.terrain, heightmap };
+      persist({ ...s, terrain });
+      return { terrain };
+    }),
+
+  setTerrainMaterial: (material) =>
+    set((s) => {
+      const terrain = { ...s.terrain, material };
+      persist({ ...s, terrain });
+      return { terrain };
+    }),
+
+  setShowHeightMap: (show_height_map) =>
+    set((s) => {
+      const terrain = { ...s.terrain, show_height_map };
+      persist({ ...s, terrain });
+      return { terrain };
+    }),
+
+  setGroundPbr: (patch) =>
+    set((s) => {
+      const ground_pbr = { ...s.ground_pbr, ...patch };
+      persist({ ...s, ground_pbr });
+      return { ground_pbr };
+    }),
+
   setSeason: (season) => set((s) => { const n = { ...s, season }; persist(n); return { season }; }),
+  setWeather: (weather) => set((s) => { const n = { ...s, weather }; persist(n); return { weather }; }),
   setTimeOfDay: (time_of_day) => set((s) => { const n = { ...s, time_of_day }; persist(n); return { time_of_day }; }),
   setSkyPreset: (sky_preset) => set((s) => { const n = { ...s, sky_preset }; persist(n); return { sky_preset }; }),
   setQuality: (quality) => set((s) => { const n = { ...s, quality }; persist(n); return { quality }; }),
+
+  setHdri: (patch) =>
+    set((s) => {
+      const hdri = { ...s.hdri, ...patch };
+      persist({ ...s, hdri });
+      return { hdri };
+    }),
+
+  setCustomHdriFile: (customHdriFile, error = null) =>
+    set((s) => {
+      const hdri = customHdriFile
+        ? { ...s.hdri, enabled: true, preset: "custom" as HdriPresetId, custom_name: customHdriFile.name }
+        : s.hdri;
+      return { customHdriFile, customHdriError: error, hdri };
+    }),
+
+  setRenderStats: (renderStats) => set({ renderStats }),
 
   addRoad: (road) => set((s) => { const roads = [...s.roads, road]; persist({ ...s, roads }); return { roads }; }),
   removeRoad: (id) => set((s) => { const roads = s.roads.filter((r) => r.id !== id); persist({ ...s, roads }); return { roads }; }),
@@ -100,9 +248,12 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
   addParking: (pk) => set((s) => { const parking = [...s.parking, pk]; persist({ ...s, parking }); return { parking }; }),
   removeParking: (id) => set((s) => { const parking = s.parking.filter((p) => p.id !== id); persist({ ...s, parking }); return { parking }; }),
 
-  addAsset: (kind, x = 18, z = 24, color = "#64748B") =>
+  addAsset: (kind, x = 18, z = 24, color = "#64748B", extra = {}) =>
     set((s) => {
-      const assets = [...s.assets, { id: `as-${Date.now()}-${Math.floor(Math.random() * 999)}`, kind, x, z, rot_y: 0, color }];
+      const assets = [
+        ...s.assets,
+        { id: `as-${Date.now()}-${Math.floor(Math.random() * 999)}`, kind, x, z, rot_y: 0, color, scale: 1, ...extra },
+      ];
       persist({ ...s, assets });
       return { assets };
     }),
@@ -121,9 +272,29 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
       return { assets };
     }),
 
+  saveCamera: (cam) =>
+    set((s) => {
+      const saved_cameras = [...s.saved_cameras, cam];
+      persist({ ...s, saved_cameras });
+      return { saved_cameras };
+    }),
+
+  removeCamera: (id) =>
+    set((s) => {
+      const saved_cameras = s.saved_cameras.filter((c) => c.id !== id);
+      persist({ ...s, saved_cameras });
+      return { saved_cameras };
+    }),
+
   loadSite: (next) =>
     set((s) => {
-      const merged = { ...s, ...next };
+      const merged: SiteState = {
+        ...s,
+        ...next,
+        hdri: { ...s.hdri, ...(next.hdri || {}) },
+        terrain: { ...s.terrain, ...(next.terrain || {}) },
+        ground_pbr: { ...s.ground_pbr, ...(next.ground_pbr || {}) },
+      };
       persist(merged);
       return next;
     }),
@@ -134,11 +305,15 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
       const op = String(o.op || "");
       if (op === "set_season" && typeof o.value === "string") {
         st.setSeason(o.value as Season);
+      } else if (op === "set_weather" && typeof o.value === "string") {
+        st.setWeather(o.value as WeatherMode);
       } else if (op === "set_time_of_day" && typeof o.value === "string") {
         st.setTimeOfDay(o.value as TimeOfDay);
+      } else if (op === "set_hdri" && typeof o.value === "string") {
+        st.setHdri({ enabled: true, preset: o.value as HdriPresetId });
       } else if (op === "add_parking") {
         st.addParking({
-          id: `pk-ai-${Date.now()}`,
+          id: `pk-ai-${Date.now()}-${Math.floor(Math.random() * 99)}`,
           name: String(o.name || "Парковка"),
           x: Number(o.x ?? -22),
           z: Number(o.z ?? 28),
@@ -149,9 +324,9 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
         });
       } else if (op === "add_road") {
         st.addRoad({
-          id: `rd-ai-${Date.now()}`,
+          id: `rd-ai-${Date.now()}-${Math.floor(Math.random() * 99)}`,
           name: String(o.name || "Дорога"),
-          surface: (o.surface === "gravel" || o.surface === "concrete") ? o.surface : "asphalt",
+          surface: o.surface === "gravel" || o.surface === "concrete" ? o.surface : "asphalt",
           x: Number(o.x ?? 0),
           z: Number(o.z ?? 32),
           width_m: Number(o.width_m ?? 7),
