@@ -7,6 +7,9 @@ import { LeftSidebar } from "@/components/layout/LeftSidebar";
 import { RightSidebar } from "@/components/layout/RightSidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { Modals } from "@/components/modals/Modals";
+import { CommandPalette } from "@/components/ui/CommandPalette";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { ToastHost } from "@/components/ui/ToastHost";
 import { useConfigStore } from "@/store/useConfigStore";
 
 const BuildingScene = dynamic(
@@ -24,27 +27,56 @@ const BuildingScene = dynamic(
 
 export default function HomePage() {
   const init = useConfigStore((s) => s.init);
+  const undo = useConfigStore((s) => s.undo);
+  const redo = useConfigStore((s) => s.redo);
 
   useEffect(() => {
     void init();
+    // Restore saved theme
+    try {
+      const savedTheme = localStorage.getItem("steelform_theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        useConfigStore.setState({ theme: savedTheme });
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, [init]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
+
   return (
-    <main className="h-screen w-screen flex flex-col overflow-hidden bg-obsidian">
-      <TopBar />
+    <ErrorBoundary>
+      <main className="h-screen w-screen flex flex-col overflow-hidden bg-obsidian">
+        <TopBar />
 
-      <div className="flex-1 flex min-h-0 overflow-hidden relative">
-        <LeftSidebar />
+        <div className="flex-1 flex min-h-0 overflow-hidden relative">
+          <LeftSidebar />
 
-        <section className="flex-1 min-w-0 min-h-0 relative">
-          <BuildingScene />
-        </section>
+          <section className="flex-1 min-w-0 min-h-0 relative">
+            <BuildingScene />
+          </section>
 
-        <RightSidebar />
-      </div>
+          <RightSidebar />
+        </div>
 
-      <BottomBar />
-      <Modals />
-    </main>
+        <BottomBar />
+        <Modals />
+        <CommandPalette />
+        <ToastHost />
+      </main>
+    </ErrorBoundary>
   );
 }

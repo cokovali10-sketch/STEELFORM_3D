@@ -15,7 +15,14 @@ import type {
 } from "@/types/building";
 
 export type LeftTab = "geometry" | "structure" | "roof" | "panels" | "loads" | "openings" | "materials" | "drawings";
-export type ActiveModal = null | "projects" | "spec" | "export" | "disclaimer" | "presets";
+export type ActiveModal = null | "projects" | "spec" | "export" | "disclaimer" | "presets" | "estimate";
+export type ThemeMode = "dark" | "light";
+
+export interface ToastMessage {
+  id: string;
+  kind: "info" | "success" | "warning" | "error";
+  text: string;
+}
 
 interface ConfigStore {
   config: BuildingConfiguration;
@@ -27,6 +34,15 @@ interface ConfigStore {
   activeProjectId: string | null;
   lastSavedAt: string | null;
   isDirty: boolean;
+
+  // v2.0 Theme, Command Palette, Toasts & Collapsible Panels
+  theme: ThemeMode;
+  commandOpen: boolean;
+  toasts: ToastMessage[];
+  toggleTheme: () => void;
+  setCommandOpen: (open: boolean) => void;
+  pushToast: (kind: ToastMessage["kind"], text: string) => void;
+  dismissToast: (id: string) => void;
 
   // V2 Undo/Redo, Clipping Plane & Variant Comparison
   past: BuildingConfiguration[];
@@ -95,6 +111,29 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
   activeProjectId: null,
   lastSavedAt: null,
   isDirty: false,
+
+  theme: "dark",
+  commandOpen: false,
+  toasts: [],
+  toggleTheme: () => {
+    const next: ThemeMode = get().theme === "dark" ? "light" : "dark";
+    set({ theme: next });
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", next);
+    }
+    try {
+      localStorage.setItem("steelform_theme", next);
+    } catch {
+      // ignore storage errors
+    }
+  },
+  setCommandOpen: (commandOpen) => set({ commandOpen }),
+  pushToast: (kind, text) => {
+    const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text }] }));
+    setTimeout(() => get().dismissToast(id), 3200);
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   past: [],
   future: [],

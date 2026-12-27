@@ -2,6 +2,7 @@
 from app.core.commercial import build_commercial_summary
 from app.core.consistency import validate_consistency
 from app.core.cost import calculate_cost
+from app.core.cost_estimation import build_cost_estimate_v2
 from app.core.layout import calculate_layout
 from app.core.panel_optimizer import optimize_panels
 from app.core.panels import calculate_panels
@@ -88,4 +89,5 @@ def calculate_building(config: BuildingConfiguration) -> BuildingCalculationResu
     )
     result.consistency = validate_consistency(config, result)
     result.steel_fabrication = calculate_steel_cutting_plan(result)
+    result.cost_estimate_v2 = build_cost_estimate_v2(config, layout, steel, panels)
     return result

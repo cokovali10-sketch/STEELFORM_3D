@@ -130,6 +130,13 @@ export function RightSidebar() {
             </div>
 
             <button
+              onClick={() => setActiveModal("estimate")}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/35 text-xs font-semibold text-accent transition"
+            >
+              Подробная смета (v2.0 Decimal)
+            </button>
+
+            <button
               onClick={() => setActiveModal("spec")}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-steel-50 transition"
             >

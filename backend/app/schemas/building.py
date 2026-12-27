@@ -11,7 +11,7 @@ StructuralSystem = Literal["portal_frame", "truss"]
 InsulationType = Literal["PIR", "PUR", "mineral_wool"]
 WallId = Literal["front", "back", "left", "right"]
 OpeningKind = Literal["window", "door", "gate", "tech", "vent"]
-CurrencyCode = Literal["KZT", "RUB", "USD"]
+CurrencyCode = Literal["KZT", "RUB", "USD", "EUR"]
 
 
 class GeometryConfig(BaseModel):
@@ -307,6 +307,7 @@ class BuildingCalculationResult(BaseModel):
     commercial: dict[str, Any] = Field(default_factory=dict)
     consistency: dict[str, Any] = Field(default_factory=dict)
     steel_fabrication: dict[str, Any] = Field(default_factory=dict)
+    cost_estimate_v2: dict[str, Any] = Field(default_factory=dict)
 
 
 class ProjectCreateRequest(BaseModel):

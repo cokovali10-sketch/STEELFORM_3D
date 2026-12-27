@@ -187,12 +187,14 @@ export const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
   KZT: "₸",
   RUB: "₽",
   USD: "$",
+  EUR: "€",
 };
 
 export const CURRENCY_CONVERT_FROM_KZT: Record<CurrencyCode, number> = {
   KZT: 1,
   RUB: 0.195,
   USD: 0.002,
+  EUR: 0.00185,
 };
 
 export function formatMoney(amount: number, currency: CurrencyCode): string {

@@ -86,8 +86,8 @@ export function MaterialsCostPanel() {
       </div>
 
       <SectionTitle>Валюта расчёта</SectionTitle>
-      <div className="grid grid-cols-3 gap-1.5">
-        {(["KZT", "RUB", "USD"] as CurrencyCode[]).map((cur) => (
+      <div className="grid grid-cols-4 gap-1.5">
+        {(["KZT", "RUB", "USD", "EUR"] as CurrencyCode[]).map((cur) => (
           <button
             key={cur}
             onClick={() => setCurrency(cur)}

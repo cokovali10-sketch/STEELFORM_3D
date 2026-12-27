@@ -16,7 +16,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="STEELFORM 3D Engineering API",
-    version="1.0.0",
+    version="2.0.0",
     description="Parametric engineering configurator API for steel-frame and sandwich-panel buildings.",
     lifespan=lifespan,
 )
@@ -37,4 +37,4 @@ app.include_router(drawings.router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "STEELFORM 3D API", "version": "1.0.0"}
+    return {"status": "ok", "service": "STEELFORM 3D API", "version": "2.0.0"}

@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { EstimateModal } from "@/components/modals/EstimateModal";
 import { captureSceneSnapshot } from "@/components/scene/BuildingScene";
 import {
   apiCreateProject,
@@ -418,6 +419,7 @@ export function Modals() {
       {activeModal === "export" && <ExportModal key="export" onClose={close} />}
       {activeModal === "disclaimer" && <DisclaimerModal key="disclaimer" onClose={close} />}
       {activeModal === "presets" && <PresetsModal key="presets" onClose={close} />}
+      {activeModal === "estimate" && <EstimateModal key="estimate" onClose={close} />}
     </AnimatePresence>
   );
 }

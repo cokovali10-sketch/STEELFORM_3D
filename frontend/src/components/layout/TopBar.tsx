@@ -3,16 +3,20 @@
 import React, { useState } from "react";
 import {
   Box,
+  Calculator,
+  Check,
   Download,
   FileSpreadsheet,
   FolderKanban,
   LayoutTemplate,
   Menu,
+  Moon,
   Redo2,
   Save,
+  Search,
   ShieldAlert,
+  Sun,
   BarChart3,
-  Check,
   Undo2,
 } from "lucide-react";
 import { useConfigStore } from "@/store/useConfigStore";
@@ -32,6 +36,24 @@ export function TopBar() {
   const redo = useConfigStore((s) => s.redo);
   const canUndo = useConfigStore((s) => s.past.length > 0);
   const canRedo = useConfigStore((s) => s.future.length > 0);
+  const theme = useConfigStore((s) => s.theme);
+  const toggleTheme = useConfigStore((s) => s.toggleTheme);
+  const setCommandOpen = useConfigStore((s) => s.setCommandOpen);
+  const pushToast = useConfigStore((s) => s.pushToast);
+
+  // Detect mismatch between dimensions in project name (e.g. "36×18") and live geometry
+  const dimMatch = config.project_name.match(/(\d+)\s*[×xX]\s*(\d+)/);
+  const expectedL = Math.round(config.geometry.length_m);
+  const expectedW = Math.round(config.geometry.width_m);
+  const hasNameDrift =
+    Boolean(dimMatch) &&
+    (Number(dimMatch![1]) !== expectedL || Number(dimMatch![2]) !== expectedW);
+
+  const syncProjectName = () => {
+    const nextName = config.project_name.replace(/\d+\s*[×xX]\s*\d+/, `${expectedL}×${expectedW}`);
+    updateConfig((c) => { c.project_name = nextName; return c; }, "название");
+    pushToast("info", `Название обновлено: ${nextName}`);
+  };
 
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -41,6 +63,7 @@ export function TopBar() {
     try {
       await saveProject();
       setSavedFlash(true);
+      pushToast("success", "Проект сохранён");
       setTimeout(() => setSavedFlash(false), 1800);
     } finally {
       setSaving(false);
@@ -76,9 +99,18 @@ export function TopBar() {
         <input
           value={config.project_name}
           onChange={(e) => updateConfig((c) => { c.project_name = e.target.value; return c; }, "название")}
-          className="hidden md:block bg-transparent border border-transparent hover:border-white/10 focus:border-accent rounded px-2 py-1 text-xs font-medium text-steel-50 outline-none w-56 truncate"
+          className="hidden md:block bg-transparent border border-transparent hover:border-white/10 focus:border-accent rounded px-2 py-1 text-xs font-medium text-steel-50 outline-none w-52 truncate"
           title="Название проекта"
         />
+        {hasNameDrift && (
+          <button
+            onClick={syncProjectName}
+            title="Размеры изменились — обновить название проекта"
+            className="hidden xl:inline-flex text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 rounded px-1.5 py-0.5 transition"
+          >
+            Обновить → {expectedL}×{expectedW}
+          </button>
+        )}
         {isDirty ? (
           <span className="hidden xl:inline-flex text-[10px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
             Изменено
@@ -92,6 +124,23 @@ export function TopBar() {
 
       {/* Right: action buttons */}
       <div className="flex items-center gap-1.5 md:gap-2">
+        <button
+          onClick={() => setCommandOpen(true)}
+          title="Командная палитра (Ctrl+K)"
+          className="hidden xl:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[10.5px] text-steel-300 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          <Search className="w-3 h-3" />
+          <span className="font-mono text-[9.5px] text-steel-400">Ctrl+K</span>
+        </button>
+
+        <button
+          onClick={toggleTheme}
+          title="Переключить тему (Тёмная / Светлая)"
+          className="p-1.5 rounded-md text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
+        </button>
+
         <div className="hidden lg:flex items-center rounded-md bg-white/5 border border-white/10 overflow-hidden">
           <button
             onClick={undo}
@@ -145,6 +194,14 @@ export function TopBar() {
         >
           {savedFlash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Save className="w-3.5 h-3.5" />}
           <span className="hidden sm:inline">{saving ? "..." : savedFlash ? "Сохранено" : "Сохранить"}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("estimate")}
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          <Calculator className="w-3.5 h-3.5 text-accent" />
+          <span className="hidden md:inline">Смета</span>
         </button>
 
         <button

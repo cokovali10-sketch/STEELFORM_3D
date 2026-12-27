@@ -4,7 +4,7 @@ export type StructuralSystem = "portal_frame" | "truss";
 export type InsulationType = "PIR" | "PUR" | "mineral_wool";
 export type WallId = "front" | "back" | "left" | "right";
 export type OpeningKind = "window" | "door" | "gate" | "tech" | "vent";
-export type CurrencyCode = "KZT" | "RUB" | "USD";
+export type CurrencyCode = "KZT" | "RUB" | "USD" | "EUR";
 
 export type ViewMode = "full" | "frame" | "panels" | "transparent";
 export type CameraPreset = "iso" | "front" | "back" | "left" | "right" | "top";
@@ -401,6 +401,52 @@ export interface SteelFabricationPlan {
   }>;
 }
 
+export interface CostEstimateV2Item {
+  id: string;
+  group: string;
+  category: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  total: number;
+  currency: CurrencyCode;
+  formula: string;
+  waste_included: boolean;
+  source_status: "user_price" | "demo_placeholder" | "missing";
+  source_label: string;
+  region: string;
+  price_date: string;
+}
+
+export interface CostEstimateV2 {
+  engine_version: string;
+  precision: string;
+  currency: CurrencyCode;
+  region: string;
+  calculated_at: string;
+  is_demo_prices: boolean;
+  materials_total: number;
+  works_total: number;
+  direct_subtotal: number;
+  contingency_pct: number;
+  contingency_amount: number;
+  margin_pct: number;
+  margin_amount: number;
+  net_before_vat: number;
+  include_vat: boolean;
+  vat_pct: number;
+  vat_amount: number;
+  grand_total: number;
+  cost_per_m2: number;
+  cost_per_ton_steel: number;
+  missing_price_count: number;
+  items: CostEstimateV2Item[];
+  category_breakdown: Array<{ key: string; label: string; amount: number; share_pct: number }>;
+  scenarios: Array<{ id: string; label: string; total: number; assumption: string }>;
+  excluded_items: string[];
+}
+
 export interface BuildingCalculationResult {
   summary: CalculationSummary;
   roof: RoofCalculationResult;
@@ -416,6 +462,7 @@ export interface BuildingCalculationResult {
   commercial?: CommercialSummaryResult;
   consistency?: ConsistencyReport;
   steel_fabrication?: SteelFabricationPlan;
+  cost_estimate_v2?: CostEstimateV2;
 }
 
 export interface SteelProfileDTO {
