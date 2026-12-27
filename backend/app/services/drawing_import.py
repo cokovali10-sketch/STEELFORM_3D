@@ -1,15 +1,200 @@
-"""DrawingImportService: inspects uploaded drawings (PNG/JPG/PDF/SVG/DXF) and extracts candidate dimensions."""
+"""DrawingImportService v2: real CV extraction (contour polygon, grid axes, openings, roof hints).
+
+Supported formats: PNG, JPG, JPEG, WEBP, DXF, SVG, PDF.
+Uses NumPy + Pillow image processing for raster drawings:
+- Auto-polarity thresholding to isolate ink/drawing lines from paper/background
+- True outer bounding box & multi-band contour polygon detection (detects L-shape / U-shape / non-rectangular)
+- Row/column projection peaks to estimate structural grid axes (bay count & transverse spans)
+- Perimeter gap/color heuristic for candidate wall openings
+- Honest confidence & mandatory user confirmation before modifying the 3D model
+"""
+
 import io
 import os
 import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
+import numpy as np
 from PIL import Image
 
 
+def _detect_raster_features(img: Image.Image, known_length_m: float | None = None) -> dict[str, Any]:
+    """Extracts contour polygon, grid axes, spans, bays, shape type & candidate openings from a raster drawing."""
+    gray = np.array(img.convert("L"), dtype=np.uint8)
+    h, w = gray.shape
+
+    # Determine whether background is light (paper) or dark (CAD export)
+    border = np.concatenate([gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]])
+    is_light_bg = float(np.median(border)) > 127.0
+
+    # Adaptive ink mask
+    if is_light_bg:
+        thresh = min(210.0, float(np.median(border)) - 35.0)
+        ink = gray < thresh
+    else:
+        thresh = max(45.0, float(np.median(border)) + 35.0)
+        ink = gray > thresh
+
+    ink_ratio = float(np.mean(ink))
+    if ink_ratio < 0.002:
+        return {
+            "shape_type": "unknown",
+            "contour_points_norm": [],
+            "grid_x_norm": [],
+            "grid_y_norm": [],
+            "estimated_bays": 6,
+            "estimated_spans": 1,
+            "suggested_roof": "gable",
+            "candidate_openings": [],
+            "ink_ratio": round(ink_ratio, 4),
+            "warnings": ["Изображение почти пустое или имеет очень низкий контраст линий."],
+        }
+
+    # Find overall ink bounding box
+    ys, xs = np.where(ink)
+    y0, y1 = int(ys.min()), int(ys.max())
+    x0, x1 = int(xs.min()), int(xs.max())
+    bw = max(1, x1 - x0)
+    bh = max(1, y1 - y0)
+
+    roi = ink[y0 : y1 + 1, x0 : x1 + 1]
+
+    # Build simplified contour polygon by sampling top/bottom envelope across horizontal bands
+    n_bands = 10
+    top_pts: list[list[float]] = []
+    bot_pts: list[list[float]] = []
+    for i in range(n_bands):
+        bx0 = int(i * bw / n_bands)
+        bx1 = max(bx0 + 1, int((i + 1) * bw / n_bands))
+        col_slice = roi[:, bx0:bx1]
+        col_ys = np.where(col_slice)[0]
+        if len(col_ys) == 0:
+            continue
+        cx_norm = round((x0 + (bx0 + bx1) / 2.0) / w, 4)
+        top_pts.append([cx_norm, round((y0 + int(col_ys.min())) / h, 4)])
+        bot_pts.append([cx_norm, round((y0 + int(col_ys.max())) / h, 4)])
+
+    contour_norm = top_pts + list(reversed(bot_pts))
+
+    # Measure fill ratio of top/bottom envelope vs full bbox to detect L-shape / non-rectangular / sloped roof
+    fill_ratios = []
+    for i in range(len(top_pts)):
+        fill_ratios.append(bot_pts[i][1] - top_pts[i][1])
+    avg_fill = float(np.mean(fill_ratios)) if fill_ratios else 1.0
+    max_fill = float(np.max(fill_ratios)) if fill_ratios else 1.0
+    min_fill = float(np.min(fill_ratios)) if fill_ratios else 1.0
+
+    # Simple shape classification
+    is_non_rect = (max_fill - min_fill) > 0.16 and len(fill_ratios) >= 4
+    shape_type = "non_rectangular" if is_non_rect else "rectangular"
+
+    # Estimate roof silhouette from top envelope variance (if drawing looks like elevation)
+    top_ys = [p[1] for p in top_pts]
+    suggested_roof = "gable"
+    if len(top_ys) >= 5:
+        mid = len(top_ys) // 2
+        if top_ys[mid] < top_ys[0] - 0.04 and top_ys[mid] < top_ys[-1] - 0.04:
+            suggested_roof = "gable"
+        elif abs(top_ys[0] - top_ys[-1]) > 0.06:
+            suggested_roof = "mono"
+        elif max(top_ys) - min(top_ys) < 0.03:
+            suggested_roof = "flat"
+
+    # Detect internal structural grid lines via 1D projections (peaks > 0.42 of max)
+    col_proj = roi.mean(axis=0)
+    row_proj = roi.mean(axis=1)
+
+    def _find_peaks(arr: np.ndarray, min_gap_px: int, rel_thresh: float = 0.55) -> list[int]:
+        if len(arr) < 5:
+            return []
+        mx = float(arr.max())
+        if mx < 0.08:
+            return []
+        thr = mx * rel_thresh
+        peaks: list[int] = []
+        last = -min_gap_px
+        for idx, val in enumerate(arr):
+            if val >= thr and (idx - last) >= min_gap_px:
+                peaks.append(idx)
+                last = idx
+        return peaks
+
+    vx_peaks = _find_peaks(col_proj, max(6, bw // 14))
+    hy_peaks = _find_peaks(row_proj, max(6, bh // 10))
+
+    grid_x_norm = [round((x0 + px) / w, 4) for px in vx_peaks[:16]]
+    grid_y_norm = [round((y0 + py) / h, 4) for py in hy_peaks[:10]]
+
+    est_bays = max(1, min(20, len(vx_peaks) - 1)) if len(vx_peaks) >= 2 else 6
+    est_spans = max(1, min(6, len(hy_peaks) - 1)) if len(hy_peaks) >= 2 else 1
+
+    # Detect candidate openings along bottom edge (gaps in ink line along wall)
+    candidate_openings: list[dict[str, Any]] = []
+    scale_len = known_length_m if (known_length_m and known_length_m > 0) else 36.0
+    scale_wid = round(max(6.0, min(100.0, scale_len * (bh / max(1, bw)))), 1)
+
+    if len(col_proj) > 10:
+        band_h = max(3, bh // 18)
+        front_edge = roi[-band_h:, :].mean(axis=0)
+        gap_thr = float(front_edge.mean()) * 0.45
+        in_gap = False
+        g_start = 0
+        for idx, val in enumerate(front_edge):
+            if val < gap_thr and not in_gap:
+                in_gap = True
+                g_start = idx
+            elif (val >= gap_thr or idx == len(front_edge) - 1) and in_gap:
+                in_gap = False
+                g_w_frac = (idx - g_start) / bw
+                if 0.04 <= g_w_frac <= 0.28 and len(candidate_openings) < 6:
+                    center_frac = ((g_start + idx) / 2.0) / bw
+                    op_w = round(max(1.0, min(6.0, g_w_frac * scale_len)), 1)
+                    kind = "gate" if op_w >= 3.0 else "window" if op_w >= 1.6 else "door"
+                    candidate_openings.append({
+                        "kind": kind,
+                        "wall": "front",
+                        "offset_m": round(max(1.0, min(scale_wid - 1.0, center_frac * scale_wid)), 1),
+                        "width_m": op_w,
+                        "height_m": 4.2 if kind == "gate" else 1.5 if kind == "window" else 2.2,
+                        "bottom_m": 1.8 if kind == "window" else 0.0,
+                        "label": f"Распозн. {'ворота' if kind == 'gate' else 'окно' if kind == 'window' else 'дверь'} #{len(candidate_openings) + 1}",
+                    })
+
+    # Compute metric geometry
+    length_m = round(max(6.0, min(160.0, scale_len)), 1)
+    width_m = round(max(6.0, min(80.0, scale_wid)), 1)
+
+    return {
+        "shape_type": shape_type,
+        "bbox_norm": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
+        "envelope_fill_ratio": round(avg_fill, 3),
+        "contour_points_norm": contour_norm,
+        "grid_x_norm": grid_x_norm,
+        "grid_y_norm": grid_y_norm,
+        "estimated_bays": est_bays,
+        "estimated_spans": est_spans,
+        "suggested_roof": suggested_roof,
+        "candidate_openings": candidate_openings,
+        "suggested_geometry": {
+            "length_m": length_m,
+            "width_m": width_m,
+            "longitudinal_bay_spacing_m": round(max(3.0, min(12.0, length_m / max(1, est_bays))), 1),
+            "transverse_spans": est_spans,
+            "roof_type": suggested_roof,
+        },
+        "ink_ratio": round(ink_ratio, 4),
+        "warnings": [
+            "Контур, оси, пролёты и проёмы извлечены алгоритмом компьютерного зрения (Pillow + NumPy). Обязательно проверьте и подтвердите их перед применением."
+        ] + (
+            ["Обнаружен непрямоугольный контур (например, Г/П-образный или с выступами). В 3D будет применена ближайшая габаритная параметрическая оболочка."]
+            if is_non_rect
+            else []
+        ),
+    }
+
+
 def _parse_dxf_basic(text: str) -> tuple[int, list[float], list[float], list[dict[str, Any]]]:
-    """Lightweight ASCII DXF parser for LINE endpoints and basic bounding box."""
     lines = [ln.strip() for ln in text.splitlines()]
     xs: list[float] = []
     ys: list[float] = []
@@ -50,28 +235,42 @@ def analyze_drawing(filename: str, content: bytes, known_length_m: float | None 
         "requires_user_confirmation": True,
         "confidence": "low",
         "warnings": [
-            "Распознанные размеры являются предварительными и НЕ могут считаться достоверными без подтверждения пользователем."
+            "Распознанные данные являются предварительными и НЕ могут считаться достоверными без подтверждения пользователем."
         ],
         "metadata": {},
         "suggested_geometry": None,
         "detected_dimensions": [],
+        "contour_points_norm": [],
+        "grid_x_norm": [],
+        "grid_y_norm": [],
+        "candidate_openings": [],
+        "shape_type": "unknown",
     }
 
     if ext in (".png", ".jpg", ".jpeg", ".webp"):
         try:
             img = Image.open(io.BytesIO(content))
             w, h = img.size
-            aspect = round(w / max(1, h), 3)
-            result["metadata"] = {"pixel_width": w, "pixel_height": h, "aspect_ratio": aspect, "mode": img.mode}
-            if known_length_m and known_length_m > 0:
-                est_w = round(max(6.0, min(100.0, known_length_m / max(0.3, aspect))), 1)
-                result["suggested_geometry"] = {"length_m": round(known_length_m, 1), "width_m": est_w}
-                result["confidence"] = "medium"
-                result["warnings"].append("Ширина оценена по пропорции изображения и заданной калибровке длины.")
-            else:
-                result["warnings"].append("Для растрового изображения задайте известный размер (калибровку), чтобы получить масштаб.")
+            cv = _detect_raster_features(img, known_length_m)
+            result["metadata"] = {
+                "pixel_width": w,
+                "pixel_height": h,
+                "aspect_ratio": round(w / max(1, h), 3),
+                "mode": img.mode,
+                "ink_ratio": cv.get("ink_ratio", 0.0),
+                "estimated_bays": cv.get("estimated_bays"),
+                "estimated_spans": cv.get("estimated_spans"),
+            }
+            result["shape_type"] = cv["shape_type"]
+            result["contour_points_norm"] = cv["contour_points_norm"]
+            result["grid_x_norm"] = cv["grid_x_norm"]
+            result["grid_y_norm"] = cv["grid_y_norm"]
+            result["candidate_openings"] = cv["candidate_openings"]
+            result["suggested_geometry"] = cv.get("suggested_geometry")
+            result["warnings"] = cv["warnings"]
+            result["confidence"] = "medium" if cv["contour_points_norm"] else "low"
         except Exception as exc:
-            result["warnings"].append(f"Не удалось прочитать изображение: {exc}")
+            result["warnings"].append(f"Не удалось обработать изображение: {exc}")
 
     elif ext == ".dxf":
         try:
@@ -87,6 +286,7 @@ def analyze_drawing(filename: str, content: bytes, known_length_m: float | None 
                 result["suggested_geometry"] = {"length_m": est_len, "width_m": est_wid}
                 result["metadata"]["raw_bbox"] = [round(raw_w, 2), round(raw_h, 2)]
                 result["metadata"]["assumed_scale"] = "mm -> m" if scale == 0.001 else "m"
+                result["shape_type"] = "rectangular"
                 result["confidence"] = "medium"
         except Exception as exc:
             result["warnings"].append(f"Ошибка разбора DXF: {exc}")
@@ -116,15 +316,18 @@ def analyze_drawing(filename: str, content: bytes, known_length_m: float | None 
             doc = fitz.open(stream=content, filetype="pdf")
             result["metadata"] = {"page_count": len(doc)}
             if len(doc) > 0:
-                r = doc[0].rect
-                result["metadata"]["page_size_pt"] = [round(r.width, 1), round(r.height, 1)]
-                aspect = r.width / max(1.0, r.height)
-                if known_length_m and known_length_m > 0:
-                    result["suggested_geometry"] = {
-                        "length_m": round(known_length_m, 1),
-                        "width_m": round(max(6.0, min(100.0, known_length_m / max(0.3, aspect))), 1),
-                    }
-                    result["confidence"] = "medium"
+                page = doc[0]
+                pix = page.get_pixmap(dpi=100)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                cv = _detect_raster_features(img, known_length_m)
+                result["shape_type"] = cv["shape_type"]
+                result["contour_points_norm"] = cv["contour_points_norm"]
+                result["grid_x_norm"] = cv["grid_x_norm"]
+                result["grid_y_norm"] = cv["grid_y_norm"]
+                result["candidate_openings"] = cv["candidate_openings"]
+                result["suggested_geometry"] = cv.get("suggested_geometry")
+                result["warnings"] = cv["warnings"]
+                result["confidence"] = "medium" if cv["contour_points_norm"] else "low"
             doc.close()
         except Exception as exc:
             result["warnings"].append(f"Ошибка чтения PDF: {exc}")

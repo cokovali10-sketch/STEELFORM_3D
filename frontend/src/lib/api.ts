@@ -105,7 +105,26 @@ export interface DrawingAnalysisResult {
   confidence: string;
   warnings: string[];
   metadata: Record<string, unknown>;
-  suggested_geometry: { length_m: number; width_m: number } | null;
+  shape_type?: string;
+  contour_points_norm?: number[][];
+  grid_x_norm?: number[];
+  grid_y_norm?: number[];
+  candidate_openings?: Array<{
+    kind: "window" | "door" | "gate" | "tech" | "vent";
+    wall: "front" | "back" | "left" | "right";
+    offset_m: number;
+    width_m: number;
+    height_m: number;
+    bottom_m: number;
+    label: string;
+  }>;
+  suggested_geometry: {
+    length_m: number;
+    width_m: number;
+    longitudinal_bay_spacing_m?: number;
+    transverse_spans?: number;
+    roof_type?: "mono" | "gable" | "hip" | "multi_slope" | "flat";
+  } | null;
   detected_dimensions: Array<{ value: number; source: string }>;
 }
 
