@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FolderKanban,
   LayoutTemplate,
+  MapPin,
   Menu,
   PackageSearch,
   Redo2,
@@ -187,6 +188,15 @@ export function TopBar() {
         >
           {savedFlash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Save className="w-3.5 h-3.5" />}
           <span className="hidden sm:inline">{saving ? "..." : savedFlash ? "Сохранено" : "Сохранить"}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("site")}
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 transition whitespace-nowrap"
+          title="Site & Environment Studio v4.0 (участок, дороги, техника, сезоны, AI)"
+        >
+          <MapPin className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline">Участок v4</span>
         </button>
 
         <button

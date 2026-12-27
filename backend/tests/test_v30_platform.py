@@ -68,7 +68,7 @@ def test_v3_extended_ifc4_contains_columns_beams_walls_slab_pset():
 
 
 def test_api_health_v3_and_invalid_drawing_kind():
-    assert client.get("/api/health").json()["version"] == "3.0.0"
+    assert client.get("/api/health").json()["version"] == "4.0.0"
     cfg = BuildingConfiguration().model_dump()
     assert client.post("/api/v3/drawings/invalid", json=cfg).status_code == 400
     assert calculate_building(BuildingConfiguration()).consistency["is_consistent"] is True

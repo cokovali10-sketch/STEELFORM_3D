@@ -42,6 +42,7 @@ export function CommandPalette() {
 
   const actions = useMemo<CmdAction[]>(
     () => [
+      { id: "site", group: "Окна", label: "Открыть Site & Environment Studio v4.0 (Участок / Техника / Сезоны / AI)", run: () => setActiveModal("site") },
       { id: "v3", group: "Окна", label: "Открыть Инженерный центр v3.0 (Аналитика / Чертежи / MBOM / AI)", run: () => setActiveModal("v3") },
       { id: "est", group: "Окна", label: "Открыть Смету (v2.0 Decimal)", run: () => setActiveModal("estimate") },
       { id: "proc", group: "Окна", label: "Открыть Закупки, поставщиков и курсы (v2.1)", run: () => setActiveModal("procurement") },

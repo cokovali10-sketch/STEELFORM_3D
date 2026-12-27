@@ -11,6 +11,7 @@ import { CommandPalette } from "@/components/ui/CommandPalette";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { ToastHost } from "@/components/ui/ToastHost";
 import { useConfigStore } from "@/store/useConfigStore";
+import { useSiteStore } from "@/store/useSiteStore";
 
 const BuildingScene = dynamic(
   () => import("@/components/scene/BuildingScene").then((m) => m.BuildingScene),
@@ -32,6 +33,7 @@ export default function HomePage() {
 
   useEffect(() => {
     void init();
+    useSiteStore.getState().hydrate();
     // Restore saved theme
     try {
       const savedTheme = localStorage.getItem("steelform_theme");
