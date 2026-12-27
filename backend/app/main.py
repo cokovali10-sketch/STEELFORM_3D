@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import calculate, drawings, exports, procurement, projects
+from app.routers import calculate, drawings, exports, platform_v3, procurement, projects
 
 
 @asynccontextmanager
@@ -16,8 +16,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="STEELFORM 3D Engineering API",
-    version="2.1.0",
-    description="Parametric engineering configurator API for steel-frame and sandwich-panel buildings.",
+    version="3.0.0",
+    description="Parametric engineering, BIM, manufacturing & commercial platform API.",
     lifespan=lifespan,
 )
 
@@ -34,8 +34,9 @@ app.include_router(projects.router)
 app.include_router(exports.router)
 app.include_router(drawings.router)
 app.include_router(procurement.router)
+app.include_router(platform_v3.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "STEELFORM 3D API", "version": "2.1.0"}
+    return {"status": "ok", "service": "STEELFORM 3D API", "version": "3.0.0"}

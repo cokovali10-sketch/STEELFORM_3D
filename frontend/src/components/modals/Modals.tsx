@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { EstimateModal } from "@/components/modals/EstimateModal";
+import { PlatformV3Modal } from "@/components/modals/PlatformV3Modal";
 import { ProcurementModal } from "@/components/modals/ProcurementModal";
 import { captureSceneSnapshot } from "@/components/scene/BuildingScene";
 import {
@@ -422,6 +423,7 @@ export function Modals() {
       {activeModal === "presets" && <PresetsModal key="presets" onClose={close} />}
       {activeModal === "estimate" && <EstimateModal key="estimate" onClose={close} />}
       {activeModal === "procurement" && <ProcurementModal key="procurement" onClose={close} />}
+      {activeModal === "v3" && <PlatformV3Modal key="v3" onClose={close} />}
     </AnimatePresence>
   );
 }

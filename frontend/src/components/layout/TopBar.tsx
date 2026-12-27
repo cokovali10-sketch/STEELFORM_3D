@@ -5,6 +5,7 @@ import {
   Box,
   Calculator,
   Check,
+  Cpu,
   Download,
   FileSpreadsheet,
   FolderKanban,
@@ -195,6 +196,15 @@ export function TopBar() {
         >
           {savedFlash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Save className="w-3.5 h-3.5" />}
           <span className="hidden sm:inline">{saving ? "..." : savedFlash ? "Сохранено" : "Сохранить"}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("v3")}
+          className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-accent bg-accent/10 border border-accent/30 hover:bg-accent/20 transition"
+          title="Инженерный центр v3.0 (Аналитика, Чертежи, MBOM, AI)"
+        >
+          <Cpu className="w-3.5 h-3.5" />
+          <span className="hidden xl:inline">Центр v3</span>
         </button>
 
         <button

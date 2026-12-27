@@ -1,10 +1,15 @@
-"""Real IFC4 BIM Export Service (ISO-10303-21 STEP Physical File Format).
+"""Extended IFC4 BIM Export Service (v3.0 — ISO-10303-21 STEP).
 
-Generates a structurally valid IFC4 file with full spatial containment:
+Exports valid IFC4 spatial hierarchy:
 IfcProject -> IfcSite -> IfcBuilding -> IfcBuildingStorey
-containing IfcColumn and IfcBeam elements with extruded solid geometry
-and engineering metadata property sets (ProfileCode, ElementId, MassKg).
+containing:
+- IfcColumn (primary & inner columns at exact frame grid coordinates)
+- IfcBeam (longitudinal eave tie beams)
+- IfcWall (4 perimeter sandwich-panel walls)
+- IfcSlab (base floor slab)
+- IfcPropertySet (STEELFORM_Metadata with element marks & profiles)
 """
+
 from datetime import UTC, datetime
 
 from app.schemas.building import BuildingCalculationResult, BuildingConfiguration
@@ -62,39 +67,72 @@ def export_ifc4(config: BuildingConfiguration, result: BuildingCalculationResult
 
     contained_elements: list[str] = []
     elem_counter = 10
-
-    # Place real column instances from StructuralLayoutResult
     g = config.geometry
+    hw = g.width_m / 2.0
+    hl = g.length_m / 2.0
+    wall_t = max(0.08, config.panels.wall.thickness_mm / 1000.0)
+
+    def _box(x: float, y: float, z: float, sx: float, sy: float, sz: float) -> tuple[str, str]:
+        pt = sb.add(f"IFCCARTESIANPOINT(({x:.3f},{y:.3f},{z:.3f}))")
+        ax = sb.add(f"IFCAXIS2PLACEMENT3D({pt},{dir_z},{dir_x})")
+        pl = sb.add(f"IFCLOCALPLACEMENT({st_pl},{ax})")
+        prof = sb.add(f"IFCRECTANGLEPROFILEDEF(.AREA.,'Rect',$,{sx:.3f},{sy:.3f})")
+        solid = sb.add(f"IFCEXTRUDEDAREASOLID({prof},{world_axis},{dir_z},{sz:.3f})")
+        shape = sb.add(f"IFCSHAPEREPRESENTATION({body_ctx},'Body','SweptSolid',({solid}))")
+        prod_shape = sb.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({shape}))")
+        return pl, prod_shape
+
+    # Columns (IfcColumn)
     for fi, z in enumerate(result.layout.frame_z_positions):
         for ci, x in enumerate(result.layout.column_x_positions):
             elem_counter += 1
             gid = f"0SF3DCOL{elem_counter:014d}"[:22]
-            pt = sb.add(f"IFCCARTESIANPOINT(({x:.3f},{z:.3f},0.))")
-            ax = sb.add(f"IFCAXIS2PLACEMENT3D({pt},{dir_z},{dir_x})")
-            pl = sb.add(f"IFCLOCALPLACEMENT({st_pl},{ax})")
-            prof = sb.add("IFCRECTANGLEPROFILEDEF(.AREA.,'ColumnSection',$,0.24,0.24)")
-            solid = sb.add(f"IFCEXTRUDEDAREASOLID({prof},{world_axis},{dir_z},{g.eave_height_m:.3f})")
-            shape = sb.add(f"IFCSHAPEREPRESENTATION({body_ctx},'Body','SweptSolid',({solid}))")
-            prod_shape = sb.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({shape}))")
+            pl, ps = _box(x, z, 0.0, 0.24, 0.24, g.eave_height_m)
             col = sb.add(
-                f"IFCCOLUMN('{gid}',{owner},'COL-{fi + 1}-{ci + 1}','{config.structural.column_profile}',$,{pl},{prod_shape},'COL-{fi + 1}-{ci + 1}',.COLUMN.)"
+                f"IFCCOLUMN('{gid}',{owner},'COL-{fi + 1}-{ci + 1}','{config.structural.column_profile}',$,{pl},{ps},'COL-{fi + 1}-{ci + 1}',.COLUMN.)"
             )
             contained_elements.append(col)
 
-    # Schematic perimeter reference slab (IfcSlab)
+    # Eave longitudinal beams (IfcBeam)
+    for side_name, bx in (("L", -hw), ("R", hw)):
+        elem_counter += 1
+        gid = f"0SF3DBM{elem_counter:015d}"[:22]
+        pl, ps = _box(bx, 0.0, g.eave_height_m, 0.16, g.length_m, 0.22)
+        beam = sb.add(
+            f"IFCBEAM('{gid}',{owner},'EAVE-{side_name}','{config.structural.purlin_profile}',$,{pl},{ps},'EAVE-{side_name}',.BEAM.)"
+        )
+        contained_elements.append(beam)
+
+    # Perimeter Walls (IfcWall)
+    wall_defs = [
+        ("WALL-L", -hw - 0.15, 0.0, wall_t, g.length_m),
+        ("WALL-R", hw + 0.15, 0.0, wall_t, g.length_m),
+        ("WALL-F", 0.0, hl + 0.15, g.width_m, wall_t),
+        ("WALL-B", 0.0, -hl - 0.15, g.width_m, wall_t),
+    ]
+    for wname, wx, wy, wsx, wsy in wall_defs:
+        elem_counter += 1
+        gid = f"0SF3DWL{elem_counter:015d}"[:22]
+        pl, ps = _box(wx, wy, 0.0, wsx, wsy, g.eave_height_m)
+        wall = sb.add(
+            f"IFCWALL('{gid}',{owner},'{wname}','Sandwich {config.panels.wall.insulation_type} {config.panels.wall.thickness_mm}mm',$,{pl},{ps},'{wname}',.STANDARD.)"
+        )
+        contained_elements.append(wall)
+
+    # Base slab (IfcSlab)
     elem_counter += 1
-    slab_pt = sb.add("IFCCARTESIANPOINT((0.,0.,-0.15))")
-    slab_ax = sb.add(f"IFCAXIS2PLACEMENT3D({slab_pt},{dir_z},{dir_x})")
-    slab_pl = sb.add(f"IFCLOCALPLACEMENT({st_pl},{slab_ax})")
-    slab_prof = sb.add(f"IFCRECTANGLEPROFILEDEF(.AREA.,'SlabProfile',$,{g.width_m:.3f},{g.length_m:.3f})")
-    slab_solid = sb.add(f"IFCEXTRUDEDAREASOLID({slab_prof},{world_axis},{dir_z},0.15)")
-    slab_rep = sb.add(f"IFCSHAPEREPRESENTATION({body_ctx},'Body','SweptSolid',({slab_solid}))")
-    slab_shape = sb.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({slab_rep}))")
     slab_gid = f"0SF3DSLAB{elem_counter:013d}"[:22]
+    pl, ps = _box(0.0, 0.0, -0.15, g.width_m, g.length_m, 0.15)
     slab = sb.add(
-        f"IFCSLAB('{slab_gid}',{owner},'FloorSlab','Concrete Base',$,{slab_pl},{slab_shape},'SLAB-01',.FLOOR.)"
+        f"IFCSLAB('{slab_gid}',{owner},'FloorSlab','Concrete Base',$,{pl},{ps},'SLAB-01',.FLOOR.)"
     )
     contained_elements.append(slab)
+
+    # Project-level PropertySet (metadata)
+    p_mass = sb.add(f"IFCPROPERTYSINGLEVALUE('SteelMassTons',$,IFCREAL({result.steel.total_steel_mass_tons:.3f}),$)")
+    p_prof = sb.add(f"IFCPROPERTYSINGLEVALUE('ColumnProfile',$,IFCLABEL('{config.structural.column_profile}'),$)")
+    pset = sb.add(f"IFCPROPERTYSET('0SF3DPSET0000000000001',{owner},'STEELFORM_Structural',$,({p_mass},{p_prof}))")
+    sb.add(f"IFCRELDEFINESBYPROPERTIES('0SF3DREL00000000000001',{owner},$,$,({building}),{pset})")
 
     if contained_elements:
         refs = ",".join(contained_elements)

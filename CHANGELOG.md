@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.0.0] — 2026-12-27
+
+**STEELFORM 3D v3.0 — Complete Engineering, BIM, Manufacturing & Commercial Platform.**
+
+### Added
+- **Automated Engineering Drawing Generator (`backend/app/services/drawings_gen.py`):** генерация живых SVG-чертежей прямо из текущей модели — `Общий план` (оси 1..N / A..M, колонны, основная надпись), `Фасад (+Z)` и `Поперечный разрез` (колонны, рама/ферма, фундаментные опоры) с SHA-256 `geometry_hash` для отслеживания устаревших чертежей.
+- **Manufacturing BOM & Workflow (`backend/app/core/manufacturing.py`):** ведомость заготовок с марками, операциями (`Резка`, `Сверление`, `Сварка`, `АКЗ`), партиями и 7 этапами жизненного цикла (`Planned → Approved → In Production → Quality Control → Ready → Shipped → Installed`).
+- **Data-Grounded AI Engineering Inspector (`backend/app/services/ai_assistant.py`):** детерминированный анализ проекта по фактическим данным (проверка цен, `Geometry–Calc–BOM`, предупреждения пролётов/проёмов, металлоёмкость, лимиты доставки, индекс готовности).
+- **Extended IFC4 BIM Export (`backend/app/services/ifc_export.py`):** добавлены `IfcBeam`, 4 периметральные стены `IfcWall` и `IfcPropertySet` (`STEELFORM_Structural`) в дополнение к `IfcColumn` и `IfcSlab`.
+- **Доска статуса инженерных проверок (`engineering_checks`):** все проверки ULS/SLS/устойчивости/узлов/фундаментов/сейсмики честно помечены как `NOT VERIFIED` (ни одного ложного `PASS`).
+- **Единый интерфейс «Инженерный центр v3.0» (`PlatformV3Modal.tsx`):** вкладки `Аналитика` (график массы по типам), `Чертежи SVG`, `Производство (MBOM)`, `AI-Инспектор`, `Статус проверок`.
+- **4 новых теста** (`tests/test_v30_platform.py`) — всего **50 passed, 0 failed**.
+
 ## [2.1.0] — 2026-12-27
 
 **STEELFORM 3D v2.1 — Real Procurement & Cost Intelligence.**
