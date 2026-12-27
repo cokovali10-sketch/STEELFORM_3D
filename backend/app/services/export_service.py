@@ -107,9 +107,14 @@ def _export_xlsx_stdlib(config: BuildingConfiguration, result: BuildingCalculati
         ["Площадь кровли (со свесами), м2", result.summary.roof_area_with_overhang_m2],
         ["Объём здания, м3", result.summary.building_volume_m3],
         ["Масса металлокаркаса, т", result.steel.total_steel_mass_tons],
-        ["Итого материалы", result.cost.materials_total],
-        ["Итого работы", result.cost.works_total],
-        ["ИТОГО ориентировочно", result.cost.grand_total],
+        ["Итого материалы (v2 Decimal)", result.cost_estimate_v2.get("materials_total", result.cost.materials_total)],
+        ["Итого работы (v2 Decimal)", result.cost_estimate_v2.get("works_total", result.cost.works_total)],
+        ["Резерв (5%)", result.cost_estimate_v2.get("contingency_amount", 0.0)],
+        ["Маржа подрядчика", result.cost_estimate_v2.get("margin_amount", 0.0)],
+        ["НДС", result.cost_estimate_v2.get("vat_amount", 0.0)],
+        ["ИТОГО с НДС (v2 Decimal)", result.cost_estimate_v2.get("grand_total", result.cost.grand_total)],
+        ["Источник цен", "Демонстрационные" if result.cost_estimate_v2.get("is_demo_prices", True) else "Пользовательский прайс-лист"],
+        ["ИТОГО базовое (v1 без НДС/маржи)", result.cost.grand_total],
         [],
         ["Примечание", result.disclaimer.note],
     ]))
@@ -329,9 +334,12 @@ def _export_pdf_pymupdf(
 
     tot_rect = fitz.Rect(36, y, 559, y + 22)
     page.draw_rect(tot_rect, color=(0.976, 0.451, 0.086), fill=(1, 0.969, 0.929), width=0.8)
-    text(44, y + 14, "ИТОГО ОРИЕНТИРОВОЧНО", size=9.2, color=(0.60, 0.20, 0.07))
-    text(465, y + 14, f"{result.cost.grand_total:,.0f} {result.cost.currency}", size=9.2, color=(0.60, 0.20, 0.07))
-    y += 38
+    est_grand = result.cost_estimate_v2.get("grand_total", result.cost.grand_total)
+    text(44, y + 14, "ИТОГО С НДС (v2 Decimal)", size=9.2, color=(0.60, 0.20, 0.07))
+    text(465, y + 14, f"{est_grand:,.0f} {result.cost.currency}", size=9.2, color=(0.60, 0.20, 0.07))
+    y += 28
+    text(44, y + 4, f"База (без резерва/маржи/НДС): {result.cost.grand_total:,.0f} {result.cost.currency}", size=7.5, color=(0.35, 0.39, 0.45))
+    y += 14
 
     # Disclaimer block
     disc_rect = fitz.Rect(36, y, 559, min(806, y + 66))

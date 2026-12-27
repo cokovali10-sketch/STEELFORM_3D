@@ -290,25 +290,41 @@ def build_cost_estimate_v2(
     for cb in category_breakdown:
         cb["share_pct"] = float(_money(_d(cb["amount"]) * Decimal("100") / denom))
 
-    # Explicit user-transparent scenario bands (documented assumptions)
+    # Explicit bottom-up scenarios (recomputed through contingency -> margin -> VAT)
+    def _scenario_total(mat_factor: Decimal, work_factor: Decimal) -> Decimal:
+        s_mat = _money(materials_total * mat_factor)
+        s_wrk = _money(works_total * work_factor)
+        s_dir = _money(s_mat + s_wrk)
+        s_cont = _money(s_dir * contingency_pct / Decimal("100"))
+        s_marg = _money((s_dir + s_cont) * margin_pct / Decimal("100"))
+        s_net = _money(s_dir + s_cont + s_marg)
+        s_vat = _money(s_net * vat_pct / Decimal("100")) if comm.include_vat else Decimal("0.00")
+        return _money(s_net + s_vat)
+
+    min_total = _scenario_total(Decimal("0.92"), Decimal("0.95"))
+    max_total = _scenario_total(Decimal("1.12"), Decimal("1.08"))
+
     scenarios = [
         {
             "id": "min",
             "label": "Минимальный (-8% материалы / -5% работы)",
-            "total": float(_money(grand_total * Decimal("0.93"))),
-            "assumption": "Предполагается скидка поставщика при объёме/сезонности.",
+            "total": float(min_total),
+            "formula": "((Материалы × 0.92 + Работы × 0.95) + резерв + маржа) + НДС",
+            "assumption": "Иллюстративный нижний сценарий (скидка на объём/сезон). Не является рыночной гарантией.",
         },
         {
             "id": "base",
             "label": "Базовый (текущий прайс)",
             "total": float(grand_total),
+            "formula": "((Материалы + Работы) + резерв + маржа) + НДС",
             "assumption": "Рассчитано строго по введённым ставкам.",
         },
         {
             "id": "max",
-            "label": "Максимальный (+12% резерв рынка)",
-            "total": float(_money(grand_total * Decimal("1.12"))),
-            "assumption": "Учтён риск роста цен на прокат и логистику.",
+            "label": "Максимальный (+12% материалы / +8% работы)",
+            "total": float(max_total),
+            "formula": "((Материалы × 1.12 + Работы × 1.08) + резерв + маржа) + НДС",
+            "assumption": "Иллюстративный верхний сценарий (риск роста проката/логистики). Не является прогнозом.",
         },
     ]
 
