@@ -1,0 +1,176 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Box,
+  Download,
+  FileSpreadsheet,
+  FolderKanban,
+  LayoutTemplate,
+  Menu,
+  Redo2,
+  Save,
+  ShieldAlert,
+  BarChart3,
+  Check,
+  Undo2,
+} from "lucide-react";
+import { useConfigStore } from "@/store/useConfigStore";
+
+export function TopBar() {
+  const config = useConfigStore((s) => s.config);
+  const isDirty = useConfigStore((s) => s.isDirty);
+  const lastSavedAt = useConfigStore((s) => s.lastSavedAt);
+  const setActiveModal = useConfigStore((s) => s.setActiveModal);
+  const saveProject = useConfigStore((s) => s.saveProject);
+  const setMobileLeftOpen = useConfigStore((s) => s.setMobileLeftOpen);
+  const setMobileRightOpen = useConfigStore((s) => s.setMobileRightOpen);
+  const mobileLeftOpen = useConfigStore((s) => s.mobileLeftOpen);
+  const mobileRightOpen = useConfigStore((s) => s.mobileRightOpen);
+  const updateConfig = useConfigStore((s) => s.updateConfig);
+  const undo = useConfigStore((s) => s.undo);
+  const redo = useConfigStore((s) => s.redo);
+  const canUndo = useConfigStore((s) => s.past.length > 0);
+  const canRedo = useConfigStore((s) => s.future.length > 0);
+
+  const [saving, setSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await saveProject();
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 1800);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <header className="h-14 shrink-0 glass-panel border-x-0 border-t-0 flex items-center justify-between px-3 md:px-4 gap-3 z-30">
+      {/* Left: mobile toggle + brand + project title */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        <button
+          onClick={() => setMobileLeftOpen(!mobileLeftOpen)}
+          className="lg:hidden p-2 rounded-md border border-white/10 hover:bg-white/5 text-steel-200"
+          aria-label="Параметры"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-orange-700 flex items-center justify-center shadow-lg shadow-orange-500/20">
+            <Box className="w-4 h-4 text-obsidian stroke-[2.5]" />
+          </div>
+          <div className="leading-none hidden sm:block">
+            <div className="text-sm font-bold tracking-tight text-steel-50">
+              STEELFORM <span className="text-accent">3D</span>
+            </div>
+            <div className="text-[9px] uppercase tracking-[0.18em] text-steel-400">Engineering Suite</div>
+          </div>
+        </div>
+
+        <div className="h-5 w-px bg-white/10 hidden md:block" />
+
+        <input
+          value={config.project_name}
+          onChange={(e) => updateConfig((c) => { c.project_name = e.target.value; return c; }, "название")}
+          className="hidden md:block bg-transparent border border-transparent hover:border-white/10 focus:border-accent rounded px-2 py-1 text-xs font-medium text-steel-50 outline-none w-56 truncate"
+          title="Название проекта"
+        />
+        {isDirty ? (
+          <span className="hidden xl:inline-flex text-[10px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5">
+            Изменено
+          </span>
+        ) : lastSavedAt ? (
+          <span className="hidden xl:inline-flex text-[10px] text-emerald-400/90">
+            Сохранено {lastSavedAt}
+          </span>
+        ) : null}
+      </div>
+
+      {/* Right: action buttons */}
+      <div className="flex items-center gap-1.5 md:gap-2">
+        <div className="hidden lg:flex items-center rounded-md bg-white/5 border border-white/10 overflow-hidden">
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            title="Отменить (Undo)"
+            className="p-1.5 text-steel-200 hover:bg-white/10 disabled:opacity-30 transition"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <div className="w-px h-4 bg-white/10" />
+          <button
+            onClick={redo}
+            disabled={!canRedo}
+            title="Повторить (Redo)"
+            className="p-1.5 text-steel-200 hover:bg-white/10 disabled:opacity-30 transition"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <button
+          onClick={() => setActiveModal("presets")}
+          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+          title="Шаблоны промышленных зданий"
+        >
+          <LayoutTemplate className="w-3.5 h-3.5 text-accent" />
+          <span className="hidden xl:inline">Шаблоны</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("disclaimer")}
+          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-amber-300 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition"
+          title="Ограничения предварительного расчёта"
+        >
+          <ShieldAlert className="w-3.5 h-3.5" />
+          <span className="hidden xl:inline">О расчёте</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("projects")}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          <FolderKanban className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Проекты</span>
+        </button>
+
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition disabled:opacity-50"
+        >
+          {savedFlash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Save className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">{saving ? "..." : savedFlash ? "Сохранено" : "Сохранить"}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("spec")}
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <span className="hidden md:inline">Спецификация</span>
+        </button>
+
+        <button
+          onClick={() => setActiveModal("export")}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-semibold bg-accent hover:bg-accent-hover text-obsidian transition shadow-lg shadow-orange-500/20"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Экспорт</span>
+        </button>
+
+        <button
+          onClick={() => setMobileRightOpen(!mobileRightOpen)}
+          className="xl:hidden p-2 rounded-md border border-white/10 hover:bg-white/5 text-steel-200"
+          aria-label="Сводка"
+        >
+          <BarChart3 className="w-4 h-4" />
+        </button>
+      </div>
+    </header>
+  );
+}

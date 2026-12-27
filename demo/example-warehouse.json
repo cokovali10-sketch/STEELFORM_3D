@@ -1,0 +1,38 @@
+{
+  "project_name": "Логистический склад 36×18 (Демо)",
+  "geometry": {
+    "length_m": 36,
+    "width_m": 18,
+    "eave_height_m": 6,
+    "ridge_height_m": 7.8,
+    "transverse_spans": 1,
+    "longitudinal_bay_spacing_m": 6
+  },
+  "structural": {
+    "system_type": "portal_frame",
+    "column_profile": "HEA240",
+    "rafter_profile": "IPE300",
+    "truss_chord_profile": "SHS120x120x6",
+    "truss_web_profile": "SHS80x80x4",
+    "purlin_profile": "UPE160",
+    "girt_profile": "UPE120",
+    "bracing_profile": "CHS60.3x3.2",
+    "purlin_spacing_m": 1.8,
+    "girt_spacing_m": 2.0,
+    "include_foundations": true,
+    "waste_factor_pct": 5
+  },
+  "roof": {
+    "roof_type": "gable",
+    "slope_angle_deg": 11.3,
+    "overhang_m": 0.4,
+    "slope_direction": "+x",
+    "multi_slope_bays": 2
+  },
+  "panels": {
+    "wall": { "thickness_mm": 100, "effective_width_m": 1.0, "insulation_type": "PIR", "coating_type": "Polyester 25 мкм", "metal_thickness_mm": 0.5, "color_hex": "#3E4654", "waste_factor_pct": 6 },
+    "roof": { "thickness_mm": 120, "effective_width_m": 1.0, "insulation_type": "PIR", "coating_type": "Polyester 25 мкм", "metal_thickness_mm": 0.5, "color_hex": "#29303D", "waste_factor_pct": 6 }
+  },
+  "region": { "city_key": "astana", "max_transport_length_m": 12.0 },
+  "commercial": { "include_vat": true, "vat_pct": 12, "margin_pct": 12 }
+}
