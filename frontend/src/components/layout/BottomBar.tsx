@@ -14,6 +14,7 @@ export function BottomBar() {
   const exploded = useConfigStore((s) => s.explodedFactor);
   const setExploded = useConfigStore((s) => s.setExplodedFactor);
   const selected = useConfigStore((s) => s.selectedElement);
+  const backendError = useConfigStore((s) => s.backendError);
   const clippingEnabled = useConfigStore((s) => s.clippingEnabled);
   const setClippingEnabled = useConfigStore((s) => s.setClippingEnabled);
   const clippingZ = useConfigStore((s) => s.clippingZ);
@@ -26,6 +27,15 @@ export function BottomBar() {
     <footer className="h-auto min-h-[44px] shrink-0 glass-panel border-x-0 border-b-0 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] z-20">
       {/* Left: dimensions + status + selected element */}
       <div className="flex items-center gap-3 flex-wrap">
+        <span
+          title={backendError ? `Backend недоступен: ${backendError}` : "Backend расчётное ядро подключено"}
+          className={`hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono ${
+            backendError ? "text-red-400" : "text-emerald-400"
+          }`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${backendError ? "bg-red-400" : "bg-emerald-400"}`} />
+          {backendError ? "API offline" : "API ok"}
+        </span>
         <span className="font-mono text-steel-200">
           {config.geometry.length_m}×{config.geometry.width_m}×{config.geometry.eave_height_m} м
         </span>

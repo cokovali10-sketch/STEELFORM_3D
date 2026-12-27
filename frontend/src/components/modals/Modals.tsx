@@ -306,15 +306,28 @@ function SpecModal({ onClose }: { onClose: () => void }) {
 
 function ExportModal({ onClose }: { onClose: () => void }) {
   const config = useConfigStore((s) => s.config);
+  const pushToast = useConfigStore((s) => s.pushToast);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [contactInfo, setContactInfo] = useState("");
+  const [validDays, setValidDays] = useState(14);
 
   const runExport = async (fmt: "pdf" | "xlsx" | "csv" | "json" | "dxf" | "ifc") => {
     setBusy(fmt);
     setError(null);
     try {
       const snap = fmt === "pdf" ? captureSceneSnapshot() : null;
-      await apiDownloadExport(fmt, config, snap);
+      await apiDownloadExport(
+        fmt,
+        config,
+        snap,
+        fmt === "pdf"
+          ? { company_name: companyName, client_name: clientName, contact_info: contactInfo, valid_days: validDays }
+          : undefined
+      );
+      pushToast("success", `Файл ${fmt.toUpperCase()} успешно сформирован`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка экспорта");
     } finally {
@@ -333,7 +346,42 @@ function ExportModal({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalShell title="Экспорт документации и спецификации" onClose={onClose}>
-      <div className="space-y-2.5">
+      <div className="space-y-3">
+        <div className="rounded-lg bg-obsidian/70 border border-white/10 p-3 space-y-2 text-[11px]">
+          <div className="text-[10px] uppercase tracking-wider text-steel-400 font-semibold">
+            Реквизиты для PDF коммерческого предложения (необязательно)
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2">
+            <input
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="Ваша компания (по умолчанию STEELFORM 3D)"
+              className="bg-obsidian border border-white/10 rounded px-2.5 py-1.5 text-steel-50 outline-none focus:border-accent"
+            />
+            <input
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder="Заказчик / объект"
+              className="bg-obsidian border border-white/10 rounded px-2.5 py-1.5 text-steel-50 outline-none focus:border-accent"
+            />
+            <input
+              value={contactInfo}
+              onChange={(e) => setContactInfo(e.target.value)}
+              placeholder="Телефон / email / сайт"
+              className="bg-obsidian border border-white/10 rounded px-2.5 py-1.5 text-steel-50 outline-none focus:border-accent"
+            />
+            <input
+              type="number"
+              min={1}
+              max={90}
+              value={validDays}
+              onChange={(e) => setValidDays(Math.max(1, Math.min(90, Number(e.target.value) || 14)))}
+              placeholder="Срок действия (дн.)"
+              className="bg-obsidian border border-white/10 rounded px-2.5 py-1.5 text-steel-50 font-mono outline-none focus:border-accent"
+            />
+          </div>
+        </div>
+
         {error && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded p-2">{error}</p>}
         {items.map((it) => {
           const Icon = it.icon;

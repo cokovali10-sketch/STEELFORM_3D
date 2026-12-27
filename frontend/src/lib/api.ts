@@ -74,12 +74,23 @@ export async function apiListVersions(id: string): Promise<ProjectVersion[]> {
   return data.versions;
 }
 
+export interface PdfMeta {
+  company_name?: string;
+  client_name?: string;
+  contact_info?: string;
+  valid_days?: number;
+}
+
 export async function apiDownloadExport(
   format: "pdf" | "xlsx" | "csv" | "json" | "dxf" | "ifc",
   config: BuildingConfiguration,
-  snapshotBase64?: string | null
+  snapshotBase64?: string | null,
+  pdfMeta?: PdfMeta
 ): Promise<void> {
-  const body = format === "pdf" ? { config, snapshot_base64: snapshotBase64 || null } : config;
+  const body =
+    format === "pdf"
+      ? { config, snapshot_base64: snapshotBase64 || null, ...(pdfMeta || {}) }
+      : config;
   const res = await fetch(`${API_BASE}/api/export/${format}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

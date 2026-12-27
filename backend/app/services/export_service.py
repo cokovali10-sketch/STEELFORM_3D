@@ -245,6 +245,10 @@ def _export_pdf_pymupdf(
     config: BuildingConfiguration,
     result: BuildingCalculationResult,
     snapshot_base64: str | None = None,
+    company_name: str = "",
+    client_name: str = "",
+    contact_info: str = "",
+    valid_days: int = 14,
 ) -> bytes:
     """Generates a styled A4 PDF commercial proposal with PyMuPDF (supports Cyrillic via system font)."""
     import pymupdf as fitz
@@ -267,13 +271,15 @@ def _export_pdf_pymupdf(
     # Header bar
     page.draw_rect(fitz.Rect(0, 0, 595, 72), color=None, fill=(0.067, 0.078, 0.102))
     page.draw_rect(fitz.Rect(0, 69, 595, 72), color=None, fill=(0.976, 0.451, 0.086))
-    text(36, 34, "STEELFORM 3D", size=18, color=(1, 1, 1))
-    text(36, 54, "Коммерческое предложение — предварительный расчёт", size=9.5, color=(0.78, 0.80, 0.84))
+    text(36, 34, company_name.strip() or "STEELFORM 3D", size=18, color=(1, 1, 1))
+    subtitle = contact_info.strip() or "Коммерческое предложение — предварительный расчёт"
+    text(36, 54, subtitle[:68], size=9.2, color=(0.78, 0.80, 0.84))
     text(430, 34, datetime.now().strftime("%d.%m.%Y %H:%M"), size=9, color=(0.78, 0.80, 0.84))
-    text(430, 54, f"Валюта: {result.cost.currency}", size=9, color=(0.976, 0.451, 0.086))
+    text(430, 54, f"Валюта: {result.cost.currency} | Срок: {valid_days} дн.", size=8.5, color=(0.976, 0.451, 0.086))
 
     y = 96
-    text(36, y, f"Проект: {config.project_name}", size=13, color=(0.08, 0.10, 0.14))
+    client_suffix = f"  |  Заказчик: {client_name.strip()}" if client_name.strip() else ""
+    text(36, y, f"Проект: {config.project_name}{client_suffix}"[:78], size=12, color=(0.08, 0.10, 0.14))
     y += 18
 
     # Optional 3D snapshot image
@@ -363,8 +369,20 @@ def export_pdf(
     config: BuildingConfiguration,
     result: BuildingCalculationResult,
     snapshot_base64: str | None = None,
+    company_name: str = "",
+    client_name: str = "",
+    contact_info: str = "",
+    valid_days: int = 14,
 ) -> bytes:
-    return _export_pdf_pymupdf(config, result, snapshot_base64)
+    return _export_pdf_pymupdf(
+        config,
+        result,
+        snapshot_base64,
+        company_name=company_name,
+        client_name=client_name,
+        contact_info=contact_info,
+        valid_days=valid_days,
+    )
 
 
 def export_dxf(config: BuildingConfiguration, result: BuildingCalculationResult) -> bytes:

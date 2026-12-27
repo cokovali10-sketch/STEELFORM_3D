@@ -21,6 +21,10 @@ router = APIRouter(prefix="/api/export", tags=["export"])
 class PdfExportRequest(BaseModel):
     config: BuildingConfiguration
     snapshot_base64: str | None = None
+    company_name: str = ""
+    client_name: str = ""
+    contact_info: str = ""
+    valid_days: int = 14
 
 
 @router.post("/json")
@@ -59,7 +63,15 @@ def export_xlsx_endpoint(config: BuildingConfiguration):
 @router.post("/pdf")
 def export_pdf_endpoint(req: PdfExportRequest):
     result = calculate_building(req.config)
-    data = export_pdf(req.config, result, req.snapshot_base64)
+    data = export_pdf(
+        req.config,
+        result,
+        req.snapshot_base64,
+        company_name=req.company_name,
+        client_name=req.client_name,
+        contact_info=req.contact_info,
+        valid_days=req.valid_days,
+    )
     return Response(
         content=data,
         media_type="application/pdf",
