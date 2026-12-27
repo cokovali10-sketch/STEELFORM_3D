@@ -73,9 +73,16 @@ function CameraController() {
 
 export function BuildingScene() {
   const setSelected = useConfigStore((s) => s.setSelectedElement);
+  const theme = useConfigStore((s) => s.theme);
+  const isLight = theme === "light";
+
+  const bgColor = isLight ? "#E4EAF2" : "#0B0E13";
+  const floorColor = isLight ? "#DCE3EC" : "#10141C";
+  const cellColor = isLight ? "#C1CBD9" : "#1E2532";
+  const sectionColor = isLight ? "#94A3B8" : "#2E3748";
 
   return (
-    <div className="relative w-full h-full bg-[#0B0E13]">
+    <div className="relative w-full h-full transition-colors duration-300" style={{ backgroundColor: bgColor }}>
       <Canvas
         shadows
         dpr={[1, 2]}
@@ -83,14 +90,14 @@ export function BuildingScene() {
         gl={{ antialias: true, preserveDrawingBuffer: true, localClippingEnabled: true }}
         onPointerMissed={() => setSelected(null)}
       >
-        <color attach="background" args={["#0B0E13"]} />
-        <fog attach="fog" args={["#0B0E13", 95, 220]} />
+        <color attach="background" args={[bgColor]} />
+        <fog attach="fog" args={[bgColor, 100, 230]} />
 
-        {/* Industrial lighting rig */}
-        <hemisphereLight args={["#CBD5E1", "#1E2430", 0.95]} />
+        {/* Industrial / architectural lighting rig */}
+        <hemisphereLight args={[isLight ? "#FFFFFF" : "#CBD5E1", isLight ? "#CBD5E1" : "#1E2430", isLight ? 1.25 : 0.95]} />
         <directionalLight
           position={[40, 52, 32]}
-          intensity={2.1}
+          intensity={isLight ? 2.4 : 2.1}
           color="#FFF7ED"
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -102,12 +109,12 @@ export function BuildingScene() {
           shadow-camera-far={180}
           shadow-bias={-0.0004}
         />
-        <directionalLight position={[-35, 28, -30]} intensity={0.75} color="#93C5FD" />
+        <directionalLight position={[-35, 28, -30]} intensity={isLight ? 0.9 : 0.75} color="#93C5FD" />
 
         {/* Concrete apron pad beneath the building */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
           <planeGeometry args={[280, 280]} />
-          <meshStandardMaterial color="#10141C" roughness={0.95} metalness={0.05} />
+          <meshStandardMaterial color={floorColor} roughness={0.95} metalness={0.04} />
         </mesh>
 
         <Grid
@@ -115,14 +122,14 @@ export function BuildingScene() {
           args={[180, 180]}
           cellSize={2}
           cellThickness={0.5}
-          cellColor="#1E2532"
+          cellColor={cellColor}
           sectionSize={10}
           sectionThickness={1}
-          sectionColor="#2E3748"
+          sectionColor={sectionColor}
           fadeDistance={115}
           fadeStrength={1.2}
         />
-        <ContactShadows position={[0, 0.01, 0]} opacity={0.45} scale={120} blur={1.8} far={25} color="#000000" />
+        <ContactShadows position={[0, 0.01, 0]} opacity={isLight ? 0.28 : 0.45} scale={120} blur={1.8} far={25} color="#000000" />
 
         <SteelFrame3D />
         <SandwichPanels3D />

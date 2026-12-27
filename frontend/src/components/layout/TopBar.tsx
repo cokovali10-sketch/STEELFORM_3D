@@ -11,16 +11,15 @@ import {
   FolderKanban,
   LayoutTemplate,
   Menu,
-  Moon,
   PackageSearch,
   Redo2,
   Save,
   Search,
   ShieldAlert,
-  Sun,
   BarChart3,
   Undo2,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useConfigStore } from "@/store/useConfigStore";
 
 export function TopBar() {
@@ -38,8 +37,6 @@ export function TopBar() {
   const redo = useConfigStore((s) => s.redo);
   const canUndo = useConfigStore((s) => s.past.length > 0);
   const canRedo = useConfigStore((s) => s.future.length > 0);
-  const theme = useConfigStore((s) => s.theme);
-  const toggleTheme = useConfigStore((s) => s.toggleTheme);
   const setCommandOpen = useConfigStore((s) => s.setCommandOpen);
   const pushToast = useConfigStore((s) => s.pushToast);
 
@@ -101,7 +98,7 @@ export function TopBar() {
         <input
           value={config.project_name}
           onChange={(e) => updateConfig((c) => { c.project_name = e.target.value; return c; }, "название")}
-          className="hidden md:block bg-transparent border border-transparent hover:border-white/10 focus:border-accent rounded px-2 py-1 text-xs font-medium text-steel-50 outline-none w-52 truncate"
+          className="hidden md:block bg-transparent border border-transparent hover:border-white/10 focus:border-accent rounded px-2 py-1 text-xs font-medium text-steel-50 outline-none w-44 2xl:w-56 min-w-0 truncate"
           title="Название проекта"
         />
         {hasNameDrift && (
@@ -125,23 +122,17 @@ export function TopBar() {
       </div>
 
       {/* Right: action buttons */}
-      <div className="flex items-center gap-1.5 md:gap-2">
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           onClick={() => setCommandOpen(true)}
           title="Командная палитра (Ctrl+K)"
-          className="hidden xl:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[10.5px] text-steel-300 bg-white/5 border border-white/10 hover:bg-white/10 transition"
+          className="hidden 2xl:flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[10.5px] text-steel-300 bg-white/5 border border-white/10 hover:bg-white/10 transition whitespace-nowrap"
         >
           <Search className="w-3 h-3" />
           <span className="font-mono text-[9.5px] text-steel-400">Ctrl+K</span>
         </button>
 
-        <button
-          onClick={toggleTheme}
-          title="Переключить тему (Тёмная / Светлая)"
-          className="p-1.5 rounded-md text-steel-200 bg-white/5 border border-white/10 hover:bg-white/10 transition"
-        >
-          {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
-        </button>
+        <ThemeToggle />
 
         <div className="hidden lg:flex items-center rounded-md bg-white/5 border border-white/10 overflow-hidden">
           <button
@@ -174,11 +165,11 @@ export function TopBar() {
 
         <button
           onClick={() => setActiveModal("disclaimer")}
-          className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-amber-300 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition"
+          className="hidden md:flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-medium text-amber-300 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition whitespace-nowrap"
           title="Ограничения предварительного расчёта"
         >
-          <ShieldAlert className="w-3.5 h-3.5" />
-          <span className="hidden xl:inline">О расчёте</span>
+          <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden 2xl:inline">О расчёте</span>
         </button>
 
         <button
