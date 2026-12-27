@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.0] — 2026-12-27
+
+**STEELFORM 3D v2.1 — Real Procurement & Cost Intelligence.**
+
+### Added
+- **База закупочных цен (`backend/app/models/procurement.py`):** `SupplierModel`, `PriceItemModel` (`received_at`, `valid_from`, `valid_until`, `verification_status`, `source_type`, `source_reference`, `vat_included`), `PriceHistoryModel`, `ExchangeRateModel`, `EstimateSnapshotModel`.
+- **Система актуальности цен (`compute_freshness`):** `fresh`, `expiring_soon`, `expired`, `unknown_date`, `unverified` — дата получения цены **никогда** не перезаписывается при пересчёте.
+- **Импорт XLSX и CSV прайс-листов:** предпросмотр, авто-определение колонок, проверка дубликатов и битых строк, обязательное подтверждение перед записью и сохранение истории изменений.
+- **Currency Intelligence:** реальный запрос курсов с `nationalbank.kz/rss/rates_all.xml` с кэшированием в БД, честным предупреждением при недоступности API (без скрытой подстановки выдуманных курсов), ручным вводом и историей.
+- **Неизменяемые снимки смет (`estimate_snapshots`):** изменение прайса или курса не меняет ранее зафиксированную смету.
+- **Сравнение поставщиков** (`/api/procurement/compare`) с явной конвертацией в KZT только при наличии сохранённого курса.
+- **UI «Закупки, поставщики и курсы валют»** (`ProcurementModal.tsx`) в единой тёмной/светлой дизайн-системе.
+- **4 новых теста** (`tests/test_v21_procurement.py`) + полный регрессионный прогон: **46 passed, 0 failed**.
+
 ## [2.0.0] — 2026-12-27
 
 Масштабное продуктовое обновление **STEELFORM 3D v2.0** — точное сметное ядро на `Decimal`, полноценная светлая/тёмная темы, `Command Palette (Ctrl+K)` и улучшенный UX.

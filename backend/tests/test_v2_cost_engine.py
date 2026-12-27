@@ -59,4 +59,4 @@ def test_eur_currency_and_api_version():
     assert est["currency"] == "EUR"
     h = client.get("/api/health")
     assert h.status_code == 200
-    assert h.json()["version"] == "2.0.0"
+    assert h.json()["version"] == "2.1.0"

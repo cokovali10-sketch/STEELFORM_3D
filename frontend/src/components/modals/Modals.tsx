@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { EstimateModal } from "@/components/modals/EstimateModal";
+import { ProcurementModal } from "@/components/modals/ProcurementModal";
 import { captureSceneSnapshot } from "@/components/scene/BuildingScene";
 import {
   apiCreateProject,
@@ -420,6 +421,7 @@ export function Modals() {
       {activeModal === "disclaimer" && <DisclaimerModal key="disclaimer" onClose={close} />}
       {activeModal === "presets" && <PresetsModal key="presets" onClose={close} />}
       {activeModal === "estimate" && <EstimateModal key="estimate" onClose={close} />}
+      {activeModal === "procurement" && <ProcurementModal key="procurement" onClose={close} />}
     </AnimatePresence>
   );
 }

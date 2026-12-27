@@ -25,5 +25,5 @@ def get_db():
 
 
 def init_db():
-    from app.models import project  # noqa: F401
+    from app.models import procurement, project  # noqa: F401
     Base.metadata.create_all(bind=engine)

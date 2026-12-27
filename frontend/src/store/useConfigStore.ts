@@ -15,7 +15,7 @@ import type {
 } from "@/types/building";
 
 export type LeftTab = "geometry" | "structure" | "roof" | "panels" | "loads" | "openings" | "materials" | "drawings";
-export type ActiveModal = null | "projects" | "spec" | "export" | "disclaimer" | "presets" | "estimate";
+export type ActiveModal = null | "projects" | "spec" | "export" | "disclaimer" | "presets" | "estimate" | "procurement";
 export type ThemeMode = "dark" | "light";
 
 export interface ToastMessage {

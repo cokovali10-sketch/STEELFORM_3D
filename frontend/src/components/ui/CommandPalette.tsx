@@ -43,6 +43,7 @@ export function CommandPalette() {
   const actions = useMemo<CmdAction[]>(
     () => [
       { id: "est", group: "Окна", label: "Открыть Смету (v2.0 Decimal)", run: () => setActiveModal("estimate") },
+      { id: "proc", group: "Окна", label: "Открыть Закупки, поставщиков и курсы (v2.1)", run: () => setActiveModal("procurement") },
       { id: "spec", group: "Окна", label: "Открыть Спецификацию (6 таблиц)", run: () => setActiveModal("spec") },
       { id: "exp", group: "Окна", label: "Экспорт (PDF / XLSX / DXF / IFC4)", run: () => setActiveModal("export") },
       { id: "proj", group: "Окна", label: "Управление проектами", run: () => setActiveModal("projects") },
