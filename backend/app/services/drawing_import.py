@@ -16,27 +16,55 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
+
+
+def _prepare_grayscale(img: Image.Image, max_side: int = 1200) -> np.ndarray:
+    """Normalizes EXIF rotation, composites transparency onto white, and downscales large photos."""
+    img = ImageOps.exif_transpose(img)
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(bg, rgba).convert("RGB")
+    else:
+        img = img.convert("RGB")
+    w, h = img.size
+    if max(w, h) > max_side:
+        scale = max_side / max(w, h)
+        img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+    return np.array(img.convert("L"), dtype=np.uint8)
 
 
 def _detect_raster_features(img: Image.Image, known_length_m: float | None = None) -> dict[str, Any]:
-    """Extracts contour polygon, grid axes, spans, bays, shape type & candidate openings from a raster drawing."""
-    gray = np.array(img.convert("L"), dtype=np.uint8)
+    """Extracts contour polygon, grid axes, spans, bays, shape type & candidate openings from a raster drawing or photo."""
+    gray = _prepare_grayscale(img)
     h, w = gray.shape
 
-    # Determine whether background is light (paper) or dark (CAD export)
+    # Determine whether background is light (paper/daylight photo) or dark (CAD export)
     border = np.concatenate([gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]])
-    is_light_bg = float(np.median(border)) > 127.0
+    border_med = float(np.median(border))
+    is_light_bg = border_med > 127.0
 
-    # Adaptive ink mask
+    # Combine global adaptive threshold with edge-gradient magnitude (robust for uneven photo lighting/shadows!)
+    gray_f = gray.astype(np.float32)
+    gx = np.abs(np.diff(gray_f, axis=1, prepend=gray_f[:, :1]))
+    gy = np.abs(np.diff(gray_f, axis=0, prepend=gray_f[:1, :]))
+    grad = gx + gy
+    grad_thr = max(24.0, float(np.percentile(grad, 94)))
+    edge_mask = grad > grad_thr
+
     if is_light_bg:
-        thresh = min(210.0, float(np.median(border)) - 35.0)
-        ink = gray < thresh
+        thresh = max(35.0, min(215.0, border_med - 35.0))
+        ink = (gray < thresh) | edge_mask
     else:
-        thresh = max(45.0, float(np.median(border)) + 35.0)
-        ink = gray > thresh
+        thresh = min(220.0, max(40.0, border_med + 35.0))
+        ink = (gray > thresh) | edge_mask
 
+    # Fallback if photo is very low contrast: use top 8% strongest edges
     ink_ratio = float(np.mean(ink))
+    if ink_ratio < 0.002:
+        ink = grad > max(10.0, float(np.percentile(grad, 92)))
+        ink_ratio = float(np.mean(ink))
     if ink_ratio < 0.002:
         return {
             "shape_type": "unknown",
