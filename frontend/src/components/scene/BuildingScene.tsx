@@ -246,7 +246,17 @@ export function BuildingScene() {
             fadeStrength={1.2}
           />
         )}
-        <ContactShadows position={[0, 0.01, 0]} opacity={timeOfDay === "night" ? 0.6 : isLight ? 0.28 : 0.45} scale={140} blur={1.8} far={30} color="#000000" />
+        {quality !== "low" && (
+          <ContactShadows
+            position={[0, 0.01, 0]}
+            frames={1}
+            opacity={timeOfDay === "night" ? 0.55 : isLight ? 0.28 : 0.42}
+            scale={140}
+            blur={1.8}
+            far={30}
+            color="#000000"
+          />
+        )}
 
         <SiteEnvironment3D />
         <WeatherEffects3D />

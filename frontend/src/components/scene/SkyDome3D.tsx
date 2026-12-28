@@ -102,6 +102,7 @@ const FRAG = /* glsl */ `
 export function SkyDome3D() {
   const timeOfDay = useSiteStore((s) => s.time_of_day);
   const weather = useSiteStore((s) => s.weather);
+  const quality = useSiteStore((s) => s.quality);
   const matRef = useRef<THREE.ShaderMaterial | null>(null);
 
   const uniforms = useMemo(
@@ -164,7 +165,7 @@ export function SkyDome3D() {
   }, [timeOfDay, weather]);
 
   useFrame((_, delta) => {
-    if (matRef.current) {
+    if (matRef.current && quality !== "low") {
       matRef.current.uniforms.uTime.value += Math.min(0.05, delta);
     }
   });
