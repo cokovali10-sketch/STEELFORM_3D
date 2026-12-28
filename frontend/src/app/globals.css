@@ -166,8 +166,17 @@ body {
   color: #991b1b !important;
 }
 
+[data-theme="light"] .text-sky-200,
 [data-theme="light"] .text-sky-300 {
   color: #0369a1 !important;
+}
+
+[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .bg-white\/20 {
+  background-color: rgba(15, 23, 42, 0.14) !important;
 }
 
 [data-theme="light"] .text-orange-300 {
