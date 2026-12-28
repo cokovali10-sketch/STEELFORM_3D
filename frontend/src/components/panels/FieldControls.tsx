@@ -17,8 +17,8 @@ export function SliderField({ label, value, min, max, step = 0.5, unit = "", hin
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-steel-200">{label}</span>
-        <div className="flex items-center gap-1">
+        <span className="text-[11.5px] font-medium text-steel-50 leading-tight">{label}</span>
+        <div className="flex items-center gap-1 shrink-0">
           <input
             type="number"
             value={Number.isFinite(value) ? value : min}
@@ -29,9 +29,9 @@ export function SliderField({ label, value, min, max, step = 0.5, unit = "", hin
               const v = parseFloat(e.target.value);
               if (!Number.isNaN(v)) onChange(Math.min(max, Math.max(min, v)));
             }}
-            className="w-16 bg-obsidian/80 border border-white/10 rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-steel-50 focus:border-accent outline-none"
+            className="w-[70px] bg-obsidian/80 border border-white/15 rounded px-1.5 py-1 text-right font-mono text-[11px] text-steel-50 focus:border-accent outline-none"
           />
-          {unit && <span className="text-[10px] text-steel-400 min-w-[16px]">{unit}</span>}
+          {unit && <span className="text-[10.5px] text-steel-300 min-w-[18px]">{unit}</span>}
         </div>
       </div>
       <input
@@ -42,7 +42,7 @@ export function SliderField({ label, value, min, max, step = 0.5, unit = "", hin
         value={Math.min(max, Math.max(min, value))}
         onChange={(e) => onChange(parseFloat(e.target.value))}
       />
-      {hint && <p className="text-[10px] text-steel-400 leading-tight">{hint}</p>}
+      {hint && <p className="text-[10.5px] text-steel-300 leading-snug">{hint}</p>}
     </div>
   );
 }
@@ -67,7 +67,7 @@ export function SelectField({
 }) {
   return (
     <div className="space-y-1">
-      <label className="text-[11px] font-medium text-steel-200 block">{label}</label>
+      <label className="text-[11.5px] font-medium text-steel-50 block">{label}</label>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -86,7 +86,7 @@ export function SelectField({
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-steel-400 pt-2 pb-1 border-b border-white/5">
+    <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-steel-200 pt-2 pb-1 border-b border-white/10">
       {children}
     </h3>
   );

@@ -40,9 +40,9 @@ export function LeftSidebar() {
   const setMobileLeftOpen = useConfigStore((s) => s.setMobileLeftOpen);
 
   const content = (
-    <aside className="h-full w-[320px] max-w-[92vw] glass-panel border-y-0 border-l-0 flex overflow-hidden">
-      {/* Narrow icon rail */}
-      <nav className="w-[70px] shrink-0 bg-obsidian/80 border-r border-white/8 flex flex-col items-center py-2 gap-1">
+    <aside className="h-full w-[356px] max-w-[94vw] glass-panel border-y-0 border-l-0 flex overflow-hidden">
+      {/* Icon rail — wide enough so Russian labels never clip */}
+      <nav className="w-[84px] shrink-0 bg-obsidian/80 border-r border-white/8 flex flex-col items-center py-2 gap-1 overflow-y-auto">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = leftTab === t.id;
@@ -51,14 +51,14 @@ export function LeftSidebar() {
               key={t.id}
               onClick={() => setLeftTab(t.id)}
               title={t.label}
-              className={`w-[58px] py-2 rounded-lg flex flex-col items-center gap-1 text-[8.8px] transition ${
+              className={`w-[72px] py-2 px-1 rounded-lg flex flex-col items-center gap-1 text-[9.5px] font-medium transition ${
                 active
                   ? "bg-accent/15 text-accent border border-accent/35"
-                  : "text-steel-400 hover:text-steel-50 hover:bg-white/5 border border-transparent"
+                  : "text-steel-300 hover:text-steel-50 hover:bg-white/5 border border-transparent"
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="truncate w-full text-center leading-none">{t.label}</span>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="w-full text-center leading-tight whitespace-nowrap">{t.label}</span>
             </button>
           );
         })}
@@ -67,7 +67,7 @@ export function LeftSidebar() {
       {/* Active panel content */}
       <div className="flex-1 flex flex-col min-w-0">
         <div className="h-10 shrink-0 px-3 border-b border-white/8 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-steel-200">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-steel-50">
             {TABS.find((t) => t.id === leftTab)?.label}
           </span>
           <button

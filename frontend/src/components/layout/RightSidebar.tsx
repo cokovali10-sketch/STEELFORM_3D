@@ -7,10 +7,10 @@ import { useConfigStore } from "@/store/useConfigStore";
 
 function KpiCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-lg bg-obsidian/75 border border-white/8 p-2.5">
-      <div className="text-[10px] text-steel-400 uppercase tracking-wider">{label}</div>
+    <div className="rounded-lg bg-obsidian/75 border border-white/10 p-2.5">
+      <div className="text-[10px] text-steel-300 uppercase tracking-wider">{label}</div>
       <div className="text-sm font-mono font-semibold text-steel-50 mt-0.5">{value}</div>
-      {sub && <div className="text-[9.5px] text-steel-400 mt-0.5">{sub}</div>}
+      {sub && <div className="text-[10px] text-steel-300 mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -55,7 +55,7 @@ export function RightSidebar() {
         {result && (
           <>
             {/* Grand total hero card */}
-            <div className="rounded-xl bg-gradient-to-br from-orange-500/18 to-obsidian border border-accent/35 p-3.5">
+            <div className="rounded-xl bg-accent/12 border border-accent/35 p-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] uppercase tracking-wider text-orange-300">
                   Ориентировочная стоимость
@@ -207,7 +207,7 @@ export function RightSidebar() {
                 className={`px-2 py-1 rounded border text-left transition ${
                   layers[key]
                     ? "bg-white/8 border-white/15 text-steel-50"
-                    : "bg-transparent border-white/5 text-steel-600 line-through"
+                    : "bg-transparent border-white/10 text-steel-400 line-through opacity-75"
                 }`}
               >
                 {label}

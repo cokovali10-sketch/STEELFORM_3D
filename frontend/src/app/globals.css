@@ -102,19 +102,20 @@ body {
   background-color: rgba(15, 23, 42, 0.09) !important;
 }
 
-[data-theme="light"] .text-steel-50 {
+[data-theme="light"] .text-steel-50,
+[data-theme="light"] .text-steel-100 {
   color: #0f172a !important;
 }
 
 [data-theme="light"] .text-steel-200,
 [data-theme="light"] .text-steel-300 {
-  color: #334155 !important;
+  color: #1e293b !important;
 }
 
 [data-theme="light"] .text-steel-400,
 [data-theme="light"] .text-steel-500,
 [data-theme="light"] .text-steel-600 {
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
 [data-theme="light"] .border-white\/5,
