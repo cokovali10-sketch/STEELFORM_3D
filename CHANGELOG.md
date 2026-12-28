@@ -110,3 +110,14 @@
 - **GLSL Sky Dome (`SkyDome3D.tsx`):** процедурный шейдер купола неба с движущимися облаками (FBM noise), солнечным диском, закатным свечением и звёздами ночью (офлайн, без внешних битых URL). При загрузке собственного `.hdr`/`.exr` он отображается напрямую как фон.
 - **Direct 3D Editing (`SiteEnvironment3D.tsx`, `useSiteStore.ts`, `BuildingScene.tsx`):** клик по любому объекту на участке выделяет его оранжевым кольцом; перетаскивание мышью двигает по земле с автоматической посадкой на высоту рельефа (отключая `OrbitControls` на время перетаскивания); добавлена плавающая мини-панель (`↺ -45°`, `↻ +45°`, `Дублировать`, `Удалить`, координаты).
 - **Contact Shadows & Wide Eye-Level Camera:** мягкие контактные тени под техникой/контейнерами; отодвинута камера `human_eye` для широкого показа всего здания, техники и облачного неба.
+
+
+## [4.5.0 – 4.8.0] — 2026-12-28 — Production Realism & Final Polish
+
+- **Corrugated Steel PBR (`SandwichPanels3D.tsx`):** парные `map` + `bumpMap` текстуры трапециевидного профлиста с глубоким гофром, замковыми стыками панелей, саморезами и реалистичным металлическим блеском.
+- **Architectural & Industrial Details (`BuildingDetails3D.tsx`):** бетонная отмостка, фундаментный цоколь, угловые доборные планки (нащельники), водосточные жёлоба и трубы, козырёк с прожекторами, болларды, пожарная лестница, блоки HVAC, штабели паллет, сезонные кустарники, будка КПП, зенитные световые фонари, 3 коньковых дефлектора и 2 флагштока.
+- **Sky Dome Fix (`SkyDome3D.tsx`, `BuildingScene.tsx`):** устранён чёрный круг в небе при вращении/отдалении (`camera.far = 2500`, сфера неба привязана к камере, `frustumCulled={false}`, `fog={false}`).
+- **Perimeter Fence & Site Actions (`SiteEnvironment3D.tsx`, `useSiteStore.ts`):** забор по периметру с 14-метровым въездным проёмом и столбами, `Авто-участок`, `▶ Тур` камеры и быстрый `PNG`-снимок.
+- **UI/UX & Themes (`LeftSidebar.tsx`, `RightSidebar.tsx`, `FieldControls.tsx`, `globals.css`):** расширен левый rail (`84px`) без обрезания русских подписей, единая система микро-анимаций с `prefers-reduced-motion`, исправлен контраст кнопок в светлой теме (`text-sky-200`, `text-white`, `bg-white/20`), компас `N/E/S/W`.
+- **Security & Performance:** исправлен `PRISM-SAST-XSS` в `PlatformV3Modal.tsx` (замена `dangerouslySetInnerHTML` на безопасный SVG data-URI `<img>`), запекание `ContactShadows` (`frames={1}`) и отключение тяжёлых эффектов на `LOW`.
+- **Version Sync:** `backend/pyproject.toml`, `backend/app/main.py` (`/api/health`), `frontend/package.json` синхронизированы на **`4.8.0`**.

@@ -277,7 +277,7 @@ export function BuildingScene() {
       </Canvas>
 
       <div className="pointer-events-auto sf-animate-in absolute top-3 left-3 max-w-[calc(100%-72px)] flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-obsidian/80 backdrop-blur-md border border-white/12 shadow-xl text-[10px]">
-        <span className="px-1.5 font-mono font-semibold uppercase tracking-wider text-accent hidden sm:inline">v4.7</span>
+        <span className="px-1.5 font-mono font-semibold uppercase tracking-wider text-accent hidden sm:inline">v4.8</span>
         <div className="flex gap-0.5 border-r border-white/10 pr-1">
           {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
             <button
