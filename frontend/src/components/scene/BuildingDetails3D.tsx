@@ -45,6 +45,20 @@ export function BuildingDetails3D() {
         <meshStandardMaterial color={season === "winter" ? "#B8C5D4" : "#8E98A6"} roughness={0.9} metalness={0.04} />
       </mesh>
 
+      {/* Industrial concrete plinth / foundation socle band around building base */}
+      <mesh position={[0, 0.24, 0]} receiveShadow castShadow>
+        <boxGeometry args={[W + 0.56, 0.48, L + 0.56]} />
+        <meshStandardMaterial color="#4B5563" roughness={0.86} metalness={0.12} />
+      </mesh>
+
+      {/* Steel corner trim flashings (доборные угловые планки) */}
+      {[[-hw - 0.22, -hl - 0.22], [hw + 0.22, -hl - 0.22], [-hw - 0.22, hl + 0.22], [hw + 0.22, hl + 0.22]].map(([cx, cz], i) => (
+        <mesh key={`trim-${i}`} position={[cx, H / 2, cz]} castShadow>
+          <boxGeometry args={[0.24, H + 0.06, 0.24]} />
+          <meshStandardMaterial color="#1E293B" metalness={0.78} roughness={0.28} />
+        </mesh>
+      ))}
+
       {/* Corner downspouts (4 corners) */}
       {[[-hw - 0.14, -hl + 0.25], [hw + 0.14, -hl + 0.25], [-hw - 0.14, hl - 0.25], [hw + 0.14, hl - 0.25]].map(([x, z], i) => (
         <mesh key={`ds-${i}`} position={[x, H / 2, z]} castShadow>

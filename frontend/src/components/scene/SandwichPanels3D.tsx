@@ -4,32 +4,76 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useConfigStore } from "@/store/useConfigStore";
 
-function createPanelRibTexture(hex: string): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
+function createPanelPbrTextures(hex: string, repeatX: number, isRoof: boolean): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const size = 256;
+  const cMap = document.createElement("canvas");
+  const cBump = document.createElement("canvas");
+  cMap.width = cBump.width = size;
+  cMap.height = cBump.height = size;
+  const ctx = cMap.getContext("2d");
+  const btx = cBump.getContext("2d");
+
+  if (ctx && btx) {
     ctx.fillStyle = hex;
-    ctx.fillRect(0, 0, 256, 256);
-    // Subtle vertical panel seams & micro-ribs
-    for (let x = 0; x < 256; x += 64) {
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.fillRect(x, 0, 2, 256);
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      ctx.fillRect(x + 2, 0, 2, 256);
+    ctx.fillRect(0, 0, size, size);
+    btx.fillStyle = "#808080";
+    btx.fillRect(0, 0, size, size);
+
+    // Deep industrial trapezoidal profile ribs
+    const ribStep = isRoof ? 16 : 32;
+    for (let x = 0; x < size; x += ribStep) {
+      // Rib shadow flank
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(x, 0, 3, size);
+      // Rib crest highlight
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(x + 3, 0, Math.max(3, ribStep * 0.3), size);
+      // Rib slope shadow
+      ctx.fillStyle = "rgba(0,0,0,0.10)";
+      ctx.fillRect(x + Math.max(6, ribStep * 0.38), 0, 2, size);
+
+      // Matching bump relief for crisp sunlight shading
+      btx.fillStyle = "#2b2b2b";
+      btx.fillRect(x, 0, 3, size);
+      btx.fillStyle = "#e8e8e8";
+      btx.fillRect(x + 3, 0, Math.max(3, ribStep * 0.3), size);
+      btx.fillStyle = "#555555";
+      btx.fillRect(x + Math.max(6, ribStep * 0.38), 0, 2, size);
     }
-    for (let x = 0; x < 256; x += 16) {
-      ctx.fillStyle = "rgba(255,255,255,0.03)";
-      ctx.fillRect(x + 4, 0, 4, 256);
+
+    // Sandwich panel vertical lock seams (every 128px)
+    for (let x = 0; x < size; x += 128) {
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.fillRect(x, 0, 3, size);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(x + 3, 0, 1, size);
+      btx.fillStyle = "#101010";
+      btx.fillRect(x, 0, 3, size);
+    }
+
+    // Horizontal fastener rows (subtle steel self-tapping screws)
+    const rowStep = isRoof ? 64 : 128;
+    for (let y = 16; y < size; y += rowStep) {
+      ctx.fillStyle = "rgba(0,0,0,0.14)";
+      ctx.fillRect(0, y, size, 1);
+      for (let x = 8; x < size; x += 32) {
+        ctx.fillStyle = "rgba(220,230,245,0.38)";
+        ctx.fillRect(x, y - 1, 2, 2);
+      }
     }
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+
+  const map = new THREE.CanvasTexture(cMap);
+  const bumpMap = new THREE.CanvasTexture(cBump);
+  for (const t of [map, bumpMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeatX, 1);
+    t.anisotropy = 4;
+  }
+  map.colorSpace = THREE.SRGBColorSpace;
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  return { map, bumpMap };
 }
 
 function buildQuadGeometry(
@@ -189,32 +233,38 @@ export function SandwichPanels3D() {
   );
 
   const wallMat = useMemo(() => {
-    const tex = createPanelRibTexture(config.panels.wall.color_hex);
+    const rep = Math.max(4, Math.round(config.geometry.length_m / 4));
+    const { map, bumpMap } = createPanelPbrTextures(config.panels.wall.color_hex, rep, false);
     return new THREE.MeshStandardMaterial({
-      map: tex,
-      metalness: 0.35,
-      roughness: 0.55,
+      map,
+      bumpMap,
+      bumpScale: 0.16,
+      metalness: 0.48,
+      roughness: 0.42,
       transparent: viewMode === "transparent",
       opacity: viewMode === "transparent" ? 0.24 : 1,
       side: THREE.DoubleSide,
       depthWrite: viewMode !== "transparent",
       clippingPlanes,
     });
-  }, [config.panels.wall.color_hex, viewMode, clippingPlanes]);
+  }, [config.panels.wall.color_hex, config.geometry.length_m, viewMode, clippingPlanes]);
 
   const roofMat = useMemo(() => {
-    const tex = createPanelRibTexture(config.panels.roof.color_hex);
+    const rep = Math.max(5, Math.round(config.geometry.length_m / 3));
+    const { map, bumpMap } = createPanelPbrTextures(config.panels.roof.color_hex, rep, true);
     return new THREE.MeshStandardMaterial({
-      map: tex,
-      metalness: 0.42,
-      roughness: 0.48,
+      map,
+      bumpMap,
+      bumpScale: 0.2,
+      metalness: 0.56,
+      roughness: 0.36,
       transparent: viewMode === "transparent",
       opacity: viewMode === "transparent" ? 0.28 : 1,
       side: THREE.DoubleSide,
       depthWrite: viewMode !== "transparent",
       clippingPlanes,
     });
-  }, [config.panels.roof.color_hex, viewMode, clippingPlanes]);
+  }, [config.panels.roof.color_hex, config.geometry.length_m, viewMode, clippingPlanes]);
 
   if (viewMode === "frame") return null;
 
