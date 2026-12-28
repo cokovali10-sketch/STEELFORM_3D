@@ -27,8 +27,13 @@ export function BuildingDetails3D() {
   const L = config.geometry.length_m;
   const W = config.geometry.width_m;
   const H = config.geometry.eave_height_m;
+  const R = config.geometry.ridge_height_m;
   const hw = W / 2;
   const hl = L / 2;
+  const roofRise = Math.max(0.1, R - H);
+  const roofSlopeAngle = Math.atan2(roofRise, hw);
+  const midSlopeX = hw * 0.48;
+  const midSlopeY = H + roofRise * 0.52 + 0.08;
   const isNight = timeOfDay === "night" || timeOfDay === "blue_hour";
   const shrubColor = season === "winter" ? "#CBD5E1" : season === "autumn" ? "#B45309" : season === "spring" ? "#4ADE80" : "#2D6A3E";
 
@@ -153,6 +158,58 @@ export function BuildingDetails3D() {
           </mesh>
         </group>
       ))}
+
+      {/* Roof skylights (translucent daylight strips) & ridge ventilator turrets */}
+      {config.roof.roof_type === "gable" && (
+        <group name="roof-skylights-and-vents">
+          {[-midSlopeX, midSlopeX].map((sx, i) => (
+            <mesh
+              key={`sky-${i}`}
+              position={[sx, midSlopeY, 0]}
+              rotation={[0, 0, i === 0 ? roofSlopeAngle : -roofSlopeAngle]}
+            >
+              <boxGeometry args={[1.4, 0.08, L * 0.62]} />
+              <meshStandardMaterial
+                color={isNight ? "#1E3A5F" : "#BAE6FD"}
+                emissive={isNight ? "#38BDF8" : "#000000"}
+                emissiveIntensity={isNight ? 0.35 : 0}
+                metalness={0.8}
+                roughness={0.14}
+                transparent
+                opacity={0.82}
+              />
+            </mesh>
+          ))}
+          {[-L * 0.25, 0, L * 0.25].map((vz, i) => (
+            <group key={`vent-${i}`} position={[0, R + 0.38, vz]}>
+              <mesh castShadow>
+                <cylinderGeometry args={[0.38, 0.44, 0.65, 12]} />
+                <meshStandardMaterial color="#64748B" metalness={0.82} roughness={0.3} />
+              </mesh>
+              <mesh position={[0, 0.4, 0]} castShadow>
+                <coneGeometry args={[0.62, 0.28, 12]} />
+                <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.28} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
+
+      {/* Twin entrance flagpoles with subtle accent banners */}
+      {siteEnabled && (
+        <group name="entrance-flagpoles">
+          {[[-hw - 3.6, "#F97316"], [-hw - 1.2, "#0EA5E9"]].map(([fx, fcol], i) => (
+            <group key={`fp-${i}`} position={[Number(fx), 0, hl + 4.8]}>
+              <mesh position={[0, 0.15, 0]}><cylinderGeometry args={[0.25, 0.3, 0.3, 10]} /><meshStandardMaterial color="#475569" roughness={0.8} /></mesh>
+              <mesh position={[0, 4.6, 0]} castShadow><cylinderGeometry args={[0.045, 0.08, 9.0, 8]} /><meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.22} /></mesh>
+              <mesh position={[0.95, 8.35, 0]} castShadow>
+                <boxGeometry args={[1.85, 1.05, 0.04]} />
+                <meshStandardMaterial color={String(fcol)} roughness={0.65} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
 
       {/* Security Guard Booth (КПП) near front gate opening */}
       {siteEnabled && fenceEnabled && (
