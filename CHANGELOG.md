@@ -94,3 +94,12 @@
 - **Client Presentation Studio:** 8 пресетов камер (вкл. `human_eye`, `road_approach`, `parking_view`), сохранение/восстановление камер, экспорт PNG/JPEG и реальный A4 landscape PDF (`POST /api/v4/presentation/pdf`).
 - **Context-Aware AI & Inspector v4.1:** команды с контекстом здания/участка, `preview_plan` + подтверждение, 3 варианта окружения, расширенный инспектор с фильтрами `error`/`warning`/`info` и рекомендациями.
 - **Schema Migration:** `steelform_site_v4` мигрирует на `schema_version: 2` без потери проектов v3.0/v4.0.
+
+
+## [4.2.0] — 2026-12-28 — Visual Realism Upgrade
+
+- **Procedural Seamless PBR Textures (`proceduralTextures.ts`):** генерация бесшовных `CanvasTexture` (`map` + `bumpMap` + `RepeatWrapping` + `anisotropy`) для травы, осенней/сухой травы, снега, асфальта, бетонных плит со швами, щебня и грунтов. Без внешних битых URL.
+- **Infinite Horizon & Tree Belt (`SiteEnvironment3D.tsx`):** бесконечный ландшафт `620×620 м` и дальняя лесополоса по периметру участка — участок больше не висит в пустоте.
+- **Detailed 3D Assets:** у фур/грузовиков/тракторов/машин добавлены колёса с дисками, отдельная кабина со спойлером, зеркала, решётки, бамперы, выхлоп, фары и стоп-сигналы; у силосов — фундамент, кольца жёсткости и лестница; у контейнеров — вертикальные гофры; у деревьев — 4-ярусная хвоя и пышные лиственные кроны; у дорог — бетонные бордюры и прерывистая разметка.
+- **Quick Environment Bar (`BuildingScene.tsx`):** плавающая мини-панель прямо поверх 3D-сцены (`Лето/Осень/Зима/Весна` · `День/Закат/Ночь` · `Ясно/Снег/Дождь` · `Глаз/Изо/Верх`), скрытие чертёжной сетки при активном участке.
+- **Verified Screenshots (`docs/screenshots/v42_*.png`):** `default`, `dairy_summer`, `dairy_winter_snow`, `autumn_sunset`, `night_lights`, `human_eye` — 0 ошибок консоли и страницы.

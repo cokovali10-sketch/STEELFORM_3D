@@ -168,8 +168,13 @@ export function BuildingScene() {
     };
   })();
 
-  const fogNear = weather === "fog" ? 32 : weather === "heavy_rain" ? 55 : 125;
-  const fogFar = weather === "fog" ? 135 : weather === "heavy_rain" ? 185 : 290;
+  const setSeason = useSiteStore((s) => s.setSeason);
+  const setTimeOfDay = useSiteStore((s) => s.setTimeOfDay);
+  const setWeather = useSiteStore((s) => s.setWeather);
+  const setHdri = useSiteStore((s) => s.setHdri);
+  const setCameraPreset = useConfigStore((s) => s.setCameraPreset);
+  const fogNear = weather === "fog" ? 36 : weather === "heavy_rain" ? 65 : 150;
+  const fogFar = weather === "fog" ? 150 : weather === "heavy_rain" ? 210 : 380;
 
   const floorColor = isLight ? "#DCE3EC" : "#10141C";
   const cellColor = isLight ? "#C1CBD9" : "#1E2532";
@@ -213,18 +218,20 @@ export function BuildingScene() {
           </mesh>
         )}
 
-        <Grid
-          position={[0, 0.005, 0]}
-          args={[220, 220]}
-          cellSize={4}
-          cellThickness={0.5}
-          cellColor={cellColor}
-          sectionSize={16}
-          sectionThickness={1}
-          sectionColor={sectionColor}
-          fadeDistance={160}
-          fadeStrength={1.2}
-        />
+        {!siteEnabled && (
+          <Grid
+            position={[0, 0.005, 0]}
+            args={[220, 220]}
+            cellSize={4}
+            cellThickness={0.5}
+            cellColor={cellColor}
+            sectionSize={16}
+            sectionThickness={1}
+            sectionColor={sectionColor}
+            fadeDistance={160}
+            fadeStrength={1.2}
+          />
+        )}
         <ContactShadows position={[0, 0.01, 0]} opacity={timeOfDay === "night" ? 0.6 : isLight ? 0.28 : 0.45} scale={140} blur={1.8} far={30} color="#000000" />
 
         <SiteEnvironment3D />
@@ -236,8 +243,73 @@ export function BuildingScene() {
         <CameraController />
       </Canvas>
 
-      <div className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-md bg-obsidian/70 backdrop-blur border border-white/10 text-[10px] tracking-wider uppercase text-steel-400">
-        STEELFORM v4.1 · Photorealistic Environment Studio
+      <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1 p-1 rounded-lg bg-obsidian/75 backdrop-blur-md border border-white/10 shadow-lg text-[10px]">
+        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.2</span>
+        <div className="flex gap-0.5 border-r border-white/10 pr-1">
+          {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
+            <button
+              key={sn}
+              onClick={() => setSeason(sn)}
+              className={`px-2 py-1 rounded font-medium transition ${
+                season === sn ? "bg-accent text-obsidian" : "text-steel-200 hover:bg-white/10"
+              }`}
+            >
+              {sn === "summer" ? "Лето" : sn === "autumn" ? "Осень" : sn === "winter" ? "Зима" : "Весна"}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-0.5 border-r border-white/10 pr-1">
+          {([
+            ["noon", "День", "clear_sky"],
+            ["golden", "Закат", "golden_hour"],
+            ["night", "Ночь", "night_env"],
+          ] as const).map(([tod, label, hdriId]) => (
+            <button
+              key={tod}
+              onClick={() => {
+                setTimeOfDay(tod);
+                setHdri({ enabled: true, preset: hdriId });
+              }}
+              className={`px-2 py-1 rounded font-medium transition ${
+                timeOfDay === tod ? "bg-sky-500/30 text-sky-200 border border-sky-400/40" : "text-steel-200 hover:bg-white/10"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-0.5 border-r border-white/10 pr-1">
+          {([
+            ["clear", "Ясно"],
+            ["snowfall", "Снег"],
+            ["light_rain", "Дождь"],
+          ] as const).map(([w, label]) => (
+            <button
+              key={w}
+              onClick={() => setWeather(w)}
+              className={`px-1.5 py-1 rounded transition ${
+                weather === w ? "bg-white/20 text-white" : "text-steel-300 hover:bg-white/10"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-0.5">
+          {([
+            ["human_eye", "Глаз"],
+            ["iso", "Изо"],
+            ["top", "Верх"],
+          ] as const).map(([p, label]) => (
+            <button
+              key={p}
+              onClick={() => setCameraPreset(p)}
+              className="px-1.5 py-1 rounded text-steel-200 hover:bg-white/10 transition"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
