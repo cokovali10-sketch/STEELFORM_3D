@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { BuildingDetails3D } from "@/components/scene/BuildingDetails3D";
 import { DimensionLines3D } from "@/components/scene/DimensionLines3D";
 import { HdriEnvironment3D } from "@/components/scene/HdriEnvironment3D";
 import { Openings3D } from "@/components/scene/Openings3D";
@@ -202,7 +203,7 @@ export function BuildingScene() {
       <Canvas
         shadows="percentage"
         dpr={dpr}
-        camera={{ fov: 40, near: 0.2, far: 500, position: [48, 30, 52] }}
+        camera={{ fov: 40, near: 0.2, far: 2500, position: [48, 30, 52] }}
         gl={{ antialias: quality !== "low", preserveDrawingBuffer: true, localClippingEnabled: true }}
         onPointerMissed={() => {
           setSelected(null);
@@ -266,6 +267,7 @@ export function BuildingScene() {
         )}
 
         <SiteEnvironment3D />
+        <BuildingDetails3D />
         <WeatherEffects3D />
         <SteelFrame3D />
         <SandwichPanels3D />
@@ -275,7 +277,7 @@ export function BuildingScene() {
       </Canvas>
 
       <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1 p-1 rounded-lg bg-obsidian/75 backdrop-blur-md border border-white/10 shadow-lg text-[10px]">
-        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.5</span>
+        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.6</span>
         <div className="flex gap-0.5 border-r border-white/10 pr-1">
           {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
             <button
