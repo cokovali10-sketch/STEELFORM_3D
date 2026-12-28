@@ -336,9 +336,28 @@ export function BuildingScene() {
         </div>
       </div>
 
+      {/* Compass indicator (North / East / South / West) */}
+      <div
+        aria-label="Компас сторон света"
+        className="pointer-events-none sf-animate-in absolute top-3 right-3 flex flex-col items-center justify-center w-11 h-11 rounded-full bg-obsidian/70 backdrop-blur-md border border-white/12 shadow-lg text-[9px] font-mono text-steel-300 select-none"
+      >
+        <span className="text-accent font-bold leading-none">N</span>
+        <div className="flex items-center justify-between w-full px-1.5 leading-none my-0.5">
+          <span>W</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-accent/80 sf-status-pulse" />
+          <span>E</span>
+        </div>
+        <span className="leading-none opacity-75">S</span>
+      </div>
+
+      {/* Subtle interaction hint */}
+      <div className="pointer-events-none hidden sm:flex items-center gap-2 absolute bottom-14 left-3 px-2.5 py-1 rounded-md bg-obsidian/65 backdrop-blur border border-white/10 text-[9.5px] font-mono text-steel-400">
+        <span>Клик: выбрать</span>·<span>Тянуть: двигать</span>·<span>Ctrl+K: команды</span>
+      </div>
+
       {/* Floating inspector bar for the selected 3D site object */}
       {selectedAsset && (
-        <div className="pointer-events-auto absolute bottom-14 left-1/2 -translate-x-1/2 flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-obsidian/90 backdrop-blur-md border border-accent/40 shadow-2xl text-[11px] text-steel-100">
+        <div className="pointer-events-auto sf-animate-in absolute bottom-14 left-1/2 -translate-x-1/2 flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-obsidian/90 backdrop-blur-md border border-accent/40 shadow-2xl text-[11px] text-steel-100">
           <span className="font-mono text-accent font-semibold">{selectedAsset.glb_name || selectedAsset.kind}</span>
           <span className="font-mono text-[10px] text-steel-400">
             ({selectedAsset.x}, {selectedAsset.z})
