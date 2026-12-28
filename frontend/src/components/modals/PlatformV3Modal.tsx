@@ -253,7 +253,11 @@ export function PlatformV3Modal({ onClose }: { onClose: () => void }) {
                   </div>
                   <div className="rounded-lg border border-white/10 bg-[#0B0E13] overflow-auto p-2 flex justify-center">
                     {svgMarkup ? (
-                      <div dangerouslySetInnerHTML={{ __html: svgMarkup }} className="max-w-full" />
+                      <img
+                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`}
+                        alt="Предварительный SVG-чертёж здания"
+                        className="max-w-full h-auto block"
+                      />
                     ) : (
                       <div className="py-10 text-steel-400">Генерация чертежа...</div>
                     )}
