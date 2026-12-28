@@ -83,7 +83,9 @@ export function HdriEnvironment3D() {
       const target = pmremRef.current.fromEquirectangular(tex);
       envTargetRef.current = target;
       scene.environment = target.texture;
-      if (hdri.show_background) {
+      // Built-in presets use the animated GLSL SkyDome3D (clouds + sun + stars);
+      // custom uploaded .hdr/.exr files render directly as equirectangular background.
+      if (hdri.show_background && hdri.preset === "custom" && customHdriFile) {
         scene.background = tex;
       } else {
         scene.background = null;

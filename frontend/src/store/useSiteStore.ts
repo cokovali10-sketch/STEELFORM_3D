@@ -113,6 +113,8 @@ interface SiteStore extends SiteState {
   customHdriFile: File | null;
   customHdriError: string | null;
   renderStats: RenderStats;
+  selectedAssetId: string | null;
+  draggingAsset: boolean;
 
   setEnabled: (enabled: boolean) => void;
   setTerrainSize: (w: number, l: number) => void;
@@ -130,6 +132,9 @@ interface SiteStore extends SiteState {
   setHdri: (patch: Partial<HdriSettings>) => void;
   setCustomHdriFile: (file: File | null, error?: string | null) => void;
   setRenderStats: (stats: RenderStats) => void;
+  setSelectedAssetId: (id: string | null) => void;
+  setDraggingAsset: (dragging: boolean) => void;
+  duplicateAsset: (id: string) => void;
   addRoad: (road: RoadItem) => void;
   removeRoad: (id: string) => void;
   addParking: (pk: ParkingItem) => void;
@@ -149,6 +154,25 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
   customHdriFile: null,
   customHdriError: null,
   renderStats: { drawCalls: 0, triangles: 0, geometries: 0, textures: 0, qualityActive: "medium" },
+  selectedAssetId: null,
+  draggingAsset: false,
+
+  setSelectedAssetId: (selectedAssetId) => set({ selectedAssetId }),
+  setDraggingAsset: (draggingAsset) => set({ draggingAsset }),
+  duplicateAsset: (id) =>
+    set((s) => {
+      const orig = s.assets.find((a) => a.id === id);
+      if (!orig) return {};
+      const copy: SiteAssetItem = {
+        ...orig,
+        id: `as-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        x: Number((orig.x + 4).toFixed(1)),
+        z: Number((orig.z + 2).toFixed(1)),
+      };
+      const assets = [...s.assets, copy];
+      persist({ ...s, assets });
+      return { assets, selectedAssetId: copy.id };
+    }),
 
   hydrate: () => {
     try {

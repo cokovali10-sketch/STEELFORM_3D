@@ -601,6 +601,11 @@ export function SiteEnvironment3D() {
   const roads = useSiteStore((s) => s.roads);
   const parking = useSiteStore((s) => s.parking);
   const assets = useSiteStore((s) => s.assets);
+  const selectedAssetId = useSiteStore((s) => s.selectedAssetId);
+  const setSelectedAssetId = useSiteStore((s) => s.setSelectedAssetId);
+  const setDraggingAsset = useSiteStore((s) => s.setDraggingAsset);
+  const draggingAsset = useSiteStore((s) => s.draggingAsset);
+  const updateAsset = useSiteStore((s) => s.updateAsset);
 
   const isNight = timeOfDay === "night" || timeOfDay === "blue_hour";
   const texKind = useMemo(() => resolveTexKind(season, mode, terrain.material), [season, mode, terrain.material]);
@@ -708,11 +713,61 @@ export function SiteEnvironment3D() {
         );
       })}
 
-      {/* Detailed vehicles, machinery, silos, containers & seasonal trees */}
+      {/* Detailed vehicles, machinery, silos, containers & seasonal trees (click to select & drag!) */}
       {assets.map((item) => {
         const ay = sampleTerrainHeight(terrain, width, length, item.x, item.z);
-        return <ProceduralAsset key={item.id} item={item} yOffset={ay} season={season} isNight={isNight} />;
+        const isSelected = selectedAssetId === item.id;
+        return (
+          <group
+            key={item.id}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedAssetId(item.id);
+            }}
+            onPointerDown={(e) => {
+              if (isSelected) {
+                e.stopPropagation();
+                setDraggingAsset(true);
+              }
+            }}
+          >
+            <ProceduralAsset item={item} yOffset={ay} season={season} isNight={isNight} />
+            {/* Soft contact shadow disc */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[item.x, ay + 0.03, item.z]}>
+              <circleGeometry args={[item.kind === "semi_truck" || item.kind === "container" ? 3.8 : 2.1, 18]} />
+              <meshBasicMaterial color="#000000" transparent opacity={isNight ? 0.35 : 0.18} depthWrite={false} />
+            </mesh>
+            {/* Selection highlight ring */}
+            {isSelected && (
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[item.x, ay + 0.08, item.z]}>
+                <ringGeometry args={[2.6, 3.05, 32]} />
+                <meshBasicMaterial color="#F97316" side={THREE.DoubleSide} />
+              </mesh>
+            )}
+          </group>
+        );
       })}
+
+      {/* Invisible drag plane active only while dragging a selected object */}
+      {draggingAsset && selectedAssetId && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.2, 0]}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            const nx = Number(Math.max(-hw, Math.min(hw, e.point.x)).toFixed(1));
+            const nz = Number(Math.max(-hl, Math.min(hl, e.point.z)).toFixed(1));
+            updateAsset(selectedAssetId, { x: nx, z: nz });
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            setDraggingAsset(false);
+          }}
+        >
+          <planeGeometry args={[width * 2, length * 2]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
+      )}
     </group>
   );
 }

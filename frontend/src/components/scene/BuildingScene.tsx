@@ -9,6 +9,7 @@ import { HdriEnvironment3D } from "@/components/scene/HdriEnvironment3D";
 import { Openings3D } from "@/components/scene/Openings3D";
 import { SandwichPanels3D } from "@/components/scene/SandwichPanels3D";
 import { SiteEnvironment3D } from "@/components/scene/SiteEnvironment3D";
+import { SkyDome3D } from "@/components/scene/SkyDome3D";
 import { SteelFrame3D } from "@/components/scene/SteelFrame3D";
 import { WeatherEffects3D } from "@/components/scene/WeatherEffects3D";
 import { useConfigStore } from "@/store/useConfigStore";
@@ -37,6 +38,7 @@ function CameraController() {
   const trigger = useConfigStore((s) => s.cameraTrigger);
   const config = useConfigStore((s) => s.config);
   const quality = useSiteStore((s) => s.quality);
+  const draggingAsset = useSiteStore((s) => s.draggingAsset);
   const setRenderStats = useSiteStore((s) => s.setRenderStats);
 
   useEffect(() => {
@@ -98,7 +100,7 @@ function CameraController() {
       left: [-dist * 1.15, targetY + 1.5, 0],
       right: [dist * 1.15, targetY + 1.5, 0],
       top: [0.01, dist * 1.75, 0.01],
-      human_eye: [W * 0.35, 1.7, L * 0.5 + 14],
+      human_eye: [W * 0.9, 2.6, L * 0.5 + 28],
       road_approach: [-W * 0.65, 4.2, L * 0.5 + 28],
       parking_view: [-W * 0.95, 3.2, L * 0.45 + 10],
     };
@@ -116,6 +118,7 @@ function CameraController() {
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!draggingAsset}
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={Math.PI / 2 - 0.02}
@@ -173,6 +176,13 @@ export function BuildingScene() {
   const setWeather = useSiteStore((s) => s.setWeather);
   const setHdri = useSiteStore((s) => s.setHdri);
   const setCameraPreset = useConfigStore((s) => s.setCameraPreset);
+  const selectedAssetId = useSiteStore((s) => s.selectedAssetId);
+  const assets = useSiteStore((s) => s.assets);
+  const setSelectedAssetId = useSiteStore((s) => s.setSelectedAssetId);
+  const updateAsset = useSiteStore((s) => s.updateAsset);
+  const duplicateAsset = useSiteStore((s) => s.duplicateAsset);
+  const removeAsset = useSiteStore((s) => s.removeAsset);
+  const selectedAsset = assets.find((a) => a.id === selectedAssetId) || null;
   const fogNear = weather === "fog" ? 36 : weather === "heavy_rain" ? 65 : 150;
   const fogFar = weather === "fog" ? 150 : weather === "heavy_rain" ? 210 : 380;
 
@@ -187,11 +197,15 @@ export function BuildingScene() {
         dpr={dpr}
         camera={{ fov: 40, near: 0.2, far: 500, position: [48, 30, 52] }}
         gl={{ antialias: quality !== "low", preserveDrawingBuffer: true, localClippingEnabled: true }}
-        onPointerMissed={() => setSelected(null)}
+        onPointerMissed={() => {
+          setSelected(null);
+          setSelectedAssetId(null);
+        }}
       >
         <color attach="background" args={[env.bg]} />
         <fog attach="fog" args={[env.bg, fogNear, fogFar]} />
 
+        <SkyDome3D />
         <HdriEnvironment3D />
 
         <hemisphereLight args={[env.hemiSky, env.hemiGround, env.hemiInt]} />
@@ -244,7 +258,7 @@ export function BuildingScene() {
       </Canvas>
 
       <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1 p-1 rounded-lg bg-obsidian/75 backdrop-blur-md border border-white/10 shadow-lg text-[10px]">
-        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.2</span>
+        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.3</span>
         <div className="flex gap-0.5 border-r border-white/10 pr-1">
           {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
             <button
@@ -311,6 +325,48 @@ export function BuildingScene() {
           ))}
         </div>
       </div>
+
+      {/* Floating inspector bar for the selected 3D site object */}
+      {selectedAsset && (
+        <div className="pointer-events-auto absolute bottom-14 left-1/2 -translate-x-1/2 flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-obsidian/90 backdrop-blur-md border border-accent/40 shadow-2xl text-[11px] text-steel-100">
+          <span className="font-mono text-accent font-semibold">{selectedAsset.glb_name || selectedAsset.kind}</span>
+          <span className="font-mono text-[10px] text-steel-400">
+            ({selectedAsset.x}, {selectedAsset.z})
+          </span>
+          <button
+            onClick={() => updateAsset(selectedAsset.id, { rot_y: Number((selectedAsset.rot_y - Math.PI / 4).toFixed(3)) })}
+            className="px-2 py-1 rounded bg-white/10 hover:bg-white/20"
+            title="Повернуть -45°"
+          >
+            ↺ -45°
+          </button>
+          <button
+            onClick={() => updateAsset(selectedAsset.id, { rot_y: Number((selectedAsset.rot_y + Math.PI / 4).toFixed(3)) })}
+            className="px-2 py-1 rounded bg-white/10 hover:bg-white/20"
+            title="Повернуть +45°"
+          >
+            ↻ +45°
+          </button>
+          <button
+            onClick={() => duplicateAsset(selectedAsset.id)}
+            className="px-2 py-1 rounded bg-white/10 hover:bg-white/20"
+          >
+            Дублировать
+          </button>
+          <button
+            onClick={() => {
+              removeAsset(selectedAsset.id);
+              setSelectedAssetId(null);
+            }}
+            className="px-2 py-1 rounded bg-red-500/20 hover:bg-red-500/35 text-red-300"
+          >
+            Удалить
+          </button>
+          <button onClick={() => setSelectedAssetId(null)} className="px-1.5 py-1 text-steel-400 hover:text-white">
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
