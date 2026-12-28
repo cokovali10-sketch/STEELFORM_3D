@@ -40,6 +40,7 @@ const DEFAULT_HDRI: HdriSettings = {
 const DEFAULT_SITE: SiteState = {
   schema_version: 2,
   enabled: true,
+  fence_enabled: true,
   width_m: 96,
   length_m: 108,
   terrain_mode: "industrial",
@@ -86,6 +87,7 @@ function persist(s: SiteState) {
     const payload: SiteState = {
       schema_version: 2,
       enabled: s.enabled,
+      fence_enabled: s.fence_enabled ?? true,
       width_m: s.width_m,
       length_m: s.length_m,
       terrain_mode: s.terrain_mode,
@@ -117,6 +119,9 @@ interface SiteStore extends SiteState {
   draggingAsset: boolean;
 
   setEnabled: (enabled: boolean) => void;
+  setFenceEnabled: (fence_enabled: boolean) => void;
+  autoPopulateSite: () => void;
+  clearSiteAssets: () => void;
   setTerrainSize: (w: number, l: number) => void;
   setTerrainMode: (mode: TerrainMode) => void;
   setTerrainPreset: (preset: TerrainPreset) => void;
@@ -205,6 +210,44 @@ export const useSiteStore = create<SiteStore>((set, get) => ({
   },
 
   setEnabled: (enabled) => set((s) => { const n = { ...s, enabled }; persist(n); return { enabled }; }),
+  setFenceEnabled: (fence_enabled) => set((s) => { const n = { ...s, fence_enabled }; persist(n); return { fence_enabled }; }),
+  clearSiteAssets: () => set((s) => { const assets: SiteAssetItem[] = []; persist({ ...s, assets }); return { assets, selectedAssetId: null }; }),
+  autoPopulateSite: () =>
+    set((s) => {
+      const hw = s.width_m / 2;
+      const hl = s.length_m / 2;
+      const isAg = s.terrain_mode === "agricultural";
+      const next: SiteAssetItem[] = [
+        // Perimeter trees
+        { id: `auto-t1`, kind: "tree_conifer", x: -(hw - 7), z: -(hl - 8), rot_y: 0, color: "#1F5E3B" },
+        { id: `auto-t2`, kind: "tree_deciduous", x: -(hw - 8), z: 0, rot_y: 0.6, color: "#2F855A" },
+        { id: `auto-t3`, kind: "tree_conifer", x: hw - 7, z: -(hl - 8), rot_y: 1.1, color: "#1F5E3B" },
+        { id: `auto-t4`, kind: "tree_deciduous", x: hw - 8, z: 2, rot_y: 2.0, color: "#2F855A" },
+        // Entrance lighting
+        { id: `auto-lp1`, kind: "lamp_post", x: -16, z: hl - 16, rot_y: 0, color: "#475569" },
+        { id: `auto-lp2`, kind: "lamp_post", x: 16, z: hl - 16, rot_y: 0, color: "#475569" },
+        { id: `auto-gb1`, kind: "gate_barrier", x: 4, z: hl - 6, rot_y: 0, color: "#EF4444" },
+      ];
+      if (isAg) {
+        next.push(
+          { id: "auto-tr1", kind: "tractor", x: -20, z: 26, rot_y: 0.3, color: "#16A34A" },
+          { id: "auto-tl1", kind: "trailer", x: -27, z: 26, rot_y: 0.3, color: "#CA8A04" },
+          { id: "auto-si1", kind: "silo", x: hw - 18, z: -12, rot_y: 0, color: "#CBD5E1" },
+          { id: "auto-si2", kind: "silo", x: hw - 18, z: -4, rot_y: 0, color: "#CBD5E1" }
+        );
+      } else {
+        next.push(
+          { id: "auto-sm1", kind: "semi_truck", x: -4, z: hl - 20, rot_y: Math.PI / 2, color: "#F1F5F9" },
+          { id: "auto-fk1", kind: "forklift", x: 12, z: 25, rot_y: -0.6, color: "#F59E0B" },
+          { id: "auto-ct1", kind: "container", x: hw - 16, z: -6, rot_y: 0, color: "#1E40AF" },
+          { id: "auto-ct2", kind: "container", x: hw - 12, z: -6, rot_y: 0, color: "#B91C1C" },
+          { id: "auto-sd1", kind: "sedan", x: -24, z: 26, rot_y: 0, color: "#2563EB" },
+          { id: "auto-sd2", kind: "suv", x: -28, z: 26, rot_y: 0, color: "#1E293B" }
+        );
+      }
+      persist({ ...s, assets: next, fence_enabled: true });
+      return { assets: next, fence_enabled: true, selectedAssetId: null };
+    }),
   setTerrainSize: (width_m, length_m) => set((s) => { const n = { ...s, width_m, length_m }; persist(n); return { width_m, length_m }; }),
   setTerrainMode: (terrain_mode) => set((s) => { const n = { ...s, terrain_mode }; persist(n); return { terrain_mode }; }),
 

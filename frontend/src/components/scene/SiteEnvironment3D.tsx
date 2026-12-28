@@ -591,6 +591,7 @@ function ProceduralAsset({
 
 export function SiteEnvironment3D() {
   const enabled = useSiteStore((s) => s.enabled);
+  const fenceEnabled = useSiteStore((s) => s.fence_enabled ?? true);
   const width = useSiteStore((s) => s.width_m);
   const length = useSiteStore((s) => s.length_m);
   const mode = useSiteStore((s) => s.terrain_mode);
@@ -643,6 +644,43 @@ export function SiteEnvironment3D() {
         dashSize={2.0}
         gapSize={1.4}
       />
+
+      {/* Perimeter fence with steel posts and front entrance gate opening */}
+      {fenceEnabled && (
+        <group name="site-perimeter-fence">
+          {/* Back wall */}
+          <mesh position={[0, 1.05, -hl]} castShadow receiveShadow>
+            <boxGeometry args={[width, 2.1, 0.16]} />
+            <meshStandardMaterial color={season === "winter" ? "#7C8A9A" : "#475569"} metalness={0.62} roughness={0.48} />
+          </mesh>
+          {/* Left wall */}
+          <mesh position={[-hw, 1.05, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.16, 2.1, length]} />
+            <meshStandardMaterial color={season === "winter" ? "#7C8A9A" : "#475569"} metalness={0.62} roughness={0.48} />
+          </mesh>
+          {/* Right wall */}
+          <mesh position={[hw, 1.05, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.16, 2.1, length]} />
+            <meshStandardMaterial color={season === "winter" ? "#7C8A9A" : "#475569"} metalness={0.62} roughness={0.48} />
+          </mesh>
+          {/* Front wall with 14m gate opening */}
+          <mesh position={[-(hw + 7) / 2, 1.05, hl]} castShadow receiveShadow>
+            <boxGeometry args={[Math.max(4, hw - 7), 2.1, 0.16]} />
+            <meshStandardMaterial color={season === "winter" ? "#7C8A9A" : "#475569"} metalness={0.62} roughness={0.48} />
+          </mesh>
+          <mesh position={[(hw + 7) / 2, 1.05, hl]} castShadow receiveShadow>
+            <boxGeometry args={[Math.max(4, hw - 7), 2.1, 0.16]} />
+            <meshStandardMaterial color={season === "winter" ? "#7C8A9A" : "#475569"} metalness={0.62} roughness={0.48} />
+          </mesh>
+          {/* Gate pillars */}
+          {[-7, 7].map((gx) => (
+            <mesh key={gx} position={[gx, 1.35, hl]} castShadow>
+              <boxGeometry args={[0.55, 2.7, 0.55]} />
+              <meshStandardMaterial color="#1E293B" metalness={0.7} roughness={0.4} />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       {/* Roads with curbs & dashed center markings */}
       {roads.map((r) => {

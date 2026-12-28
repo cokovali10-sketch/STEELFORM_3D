@@ -143,6 +143,7 @@ export interface RenderStats {
 export interface SiteState {
   schema_version: number;
   enabled: boolean;
+  fence_enabled?: boolean;
   width_m: number;
   length_m: number;
   terrain_mode: TerrainMode;

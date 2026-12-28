@@ -31,7 +31,7 @@ export function applyCameraPose(pos: [number, number, number], target: [number, 
   if (poseSetterFn) poseSetterFn(pos, target, fov);
 }
 
-function CameraController() {
+function CameraController({ autoTour }: { autoTour: boolean }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera, gl } = useThree();
   const preset = useConfigStore((s) => s.cameraPreset);
@@ -119,6 +119,8 @@ function CameraController() {
       ref={controlsRef}
       makeDefault
       enabled={!draggingAsset}
+      autoRotate={autoTour && !draggingAsset}
+      autoRotateSpeed={0.85}
       enableDamping
       dampingFactor={0.07}
       maxPolarAngle={Math.PI / 2 - 0.02}
@@ -176,6 +178,11 @@ export function BuildingScene() {
   const setWeather = useSiteStore((s) => s.setWeather);
   const setHdri = useSiteStore((s) => s.setHdri);
   const setCameraPreset = useConfigStore((s) => s.setCameraPreset);
+  const pushToast = useConfigStore((s) => s.pushToast);
+  const [autoTour, setAutoTour] = React.useState(false);
+  const fenceEnabled = useSiteStore((s) => s.fence_enabled ?? true);
+  const setFenceEnabled = useSiteStore((s) => s.setFenceEnabled);
+  const autoPopulateSite = useSiteStore((s) => s.autoPopulateSite);
   const selectedAssetId = useSiteStore((s) => s.selectedAssetId);
   const assets = useSiteStore((s) => s.assets);
   const setSelectedAssetId = useSiteStore((s) => s.setSelectedAssetId);
@@ -264,11 +271,11 @@ export function BuildingScene() {
         <SandwichPanels3D />
         <Openings3D />
         <DimensionLines3D />
-        <CameraController />
+        <CameraController autoTour={autoTour} />
       </Canvas>
 
       <div className="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1 p-1 rounded-lg bg-obsidian/75 backdrop-blur-md border border-white/10 shadow-lg text-[10px]">
-        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.3</span>
+        <span className="px-1.5 font-mono uppercase tracking-wider text-steel-400 hidden sm:inline">v4.5</span>
         <div className="flex gap-0.5 border-r border-white/10 pr-1">
           {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
             <button
@@ -319,7 +326,7 @@ export function BuildingScene() {
             </button>
           ))}
         </div>
-        <div className="flex gap-0.5">
+        <div className="flex gap-0.5 border-r border-white/10 pr-1">
           {([
             ["human_eye", "Глаз"],
             ["iso", "Изо"],
@@ -333,6 +340,51 @@ export function BuildingScene() {
               {label}
             </button>
           ))}
+        </div>
+        <div className="flex gap-0.5">
+          <button
+            onClick={() => setAutoTour((v) => !v)}
+            className={`px-2 py-1 rounded font-medium transition ${
+              autoTour ? "bg-emerald-500/30 text-emerald-300 border border-emerald-400/40" : "text-steel-200 hover:bg-white/10"
+            }`}
+            title="Плавный авто-тур камеры вокруг объекта"
+          >
+            {autoTour ? "■ Тур" : "▶ Тур"}
+          </button>
+          <button
+            onClick={() => setFenceEnabled(!fenceEnabled)}
+            className={`px-2 py-1 rounded transition ${
+              fenceEnabled ? "bg-white/15 text-steel-100" : "text-steel-400 hover:bg-white/10"
+            }`}
+            title="Забор по периметру с воротами"
+          >
+            Забор
+          </button>
+          <button
+            onClick={() => {
+              autoPopulateSite();
+              pushToast("success", "Участок автоматически заполнен техникой и инфраструктурой");
+            }}
+            className="px-2 py-1 rounded bg-accent/15 hover:bg-accent/25 text-accent font-medium transition"
+            title="Автоматически расставить технику, фонари, деревья и КПП"
+          >
+            Авто-участок
+          </button>
+          <button
+            onClick={() => {
+              const url = captureSceneSnapshot("image/png", 0.95);
+              if (!url) return pushToast("error", "Не удалось сделать снимок");
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `steelform_${season}_${timeOfDay}.png`;
+              a.click();
+              pushToast("success", "PNG-снимок сохранён");
+            }}
+            className="px-2 py-1 rounded text-steel-200 hover:bg-white/10 transition"
+            title="Скачать снимок 3D-сцены"
+          >
+            PNG
+          </button>
         </div>
       </div>
 
