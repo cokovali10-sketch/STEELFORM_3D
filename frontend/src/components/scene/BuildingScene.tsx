@@ -179,11 +179,14 @@ export function BuildingScene() {
   const setWeather = useSiteStore((s) => s.setWeather);
   const setHdri = useSiteStore((s) => s.setHdri);
   const setCameraPreset = useConfigStore((s) => s.setCameraPreset);
+  const setViewMode = useConfigStore((s) => s.setViewMode);
   const pushToast = useConfigStore((s) => s.pushToast);
   const [autoTour, setAutoTour] = React.useState(false);
+  const [barExpanded, setBarExpanded] = React.useState(false);
   const fenceEnabled = useSiteStore((s) => s.fence_enabled ?? true);
   const setFenceEnabled = useSiteStore((s) => s.setFenceEnabled);
   const autoPopulateSite = useSiteStore((s) => s.autoPopulateSite);
+  const clearSiteAssets = useSiteStore((s) => s.clearSiteAssets);
   const selectedAssetId = useSiteStore((s) => s.selectedAssetId);
   const assets = useSiteStore((s) => s.assets);
   const setSelectedAssetId = useSiteStore((s) => s.setSelectedAssetId);
@@ -191,6 +194,37 @@ export function BuildingScene() {
   const duplicateAsset = useSiteStore((s) => s.duplicateAsset);
   const removeAsset = useSiteStore((s) => s.removeAsset);
   const selectedAsset = assets.find((a) => a.id === selectedAssetId) || null;
+
+  // Intuitive keyboard shortcuts for 3D scene (ignored while typing in inputs)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "Escape") {
+        setSelectedAssetId(null);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedAsset) {
+        removeAsset(selectedAsset.id);
+        setSelectedAssetId(null);
+        pushToast("info", "Объект удалён");
+      } else if ((e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") && selectedAsset) {
+        updateAsset(selectedAsset.id, { rot_y: Number((selectedAsset.rot_y + Math.PI / 4).toFixed(3)) });
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setAutoTour((v) => !v);
+      } else if (e.key === "1") {
+        setViewMode("full");
+      } else if (e.key === "2") {
+        setViewMode("frame");
+      } else if (e.key === "3") {
+        setViewMode("panels");
+      } else if (e.key === "4") {
+        setViewMode("transparent");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedAsset, removeAsset, setSelectedAssetId, updateAsset, pushToast, setViewMode]);
   const fogNear = weather === "fog" ? 36 : weather === "heavy_rain" ? 65 : 150;
   const fogFar = weather === "fog" ? 150 : weather === "heavy_rain" ? 210 : 380;
 
@@ -276,118 +310,146 @@ export function BuildingScene() {
         <CameraController autoTour={autoTour} />
       </Canvas>
 
-      <div className="pointer-events-auto sf-animate-in absolute top-3 left-3 max-w-[calc(100%-72px)] flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-obsidian/80 backdrop-blur-md border border-white/12 shadow-xl text-[10px]">
-        <span className="px-1.5 font-mono font-semibold uppercase tracking-wider text-accent hidden sm:inline">v4.8</span>
-        <div className="flex gap-0.5 border-r border-white/10 pr-1">
-          {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
-            <button
-              key={sn}
-              onClick={() => setSeason(sn)}
-              className={`px-2 py-1 rounded font-medium transition ${
-                season === sn ? "bg-accent text-obsidian" : "text-steel-200 hover:bg-white/10"
-              }`}
-            >
-              {sn === "summer" ? "Лето" : sn === "autumn" ? "Осень" : sn === "winter" ? "Зима" : "Весна"}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-0.5 border-r border-white/10 pr-1">
-          {([
-            ["noon", "День", "clear_sky"],
-            ["golden", "Закат", "golden_hour"],
-            ["night", "Ночь", "night_env"],
-          ] as const).map(([tod, label, hdriId]) => (
-            <button
-              key={tod}
-              onClick={() => {
-                setTimeOfDay(tod);
-                setHdri({ enabled: true, preset: hdriId });
-              }}
-              className={`px-2 py-1 rounded font-medium transition ${
-                timeOfDay === tod ? "bg-sky-500/30 text-sky-200 border border-sky-400/40" : "text-steel-200 hover:bg-white/10"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-0.5 border-r border-white/10 pr-1">
-          {([
-            ["clear", "Ясно"],
-            ["snowfall", "Снег"],
-            ["light_rain", "Дождь"],
-          ] as const).map(([w, label]) => (
-            <button
-              key={w}
-              onClick={() => setWeather(w)}
-              className={`px-1.5 py-1 rounded transition ${
-                weather === w ? "bg-white/20 text-white" : "text-steel-300 hover:bg-white/10"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-0.5 border-r border-white/10 pr-1">
-          {([
-            ["human_eye", "Глаз"],
-            ["iso", "Изо"],
-            ["top", "Верх"],
-          ] as const).map(([p, label]) => (
-            <button
-              key={p}
-              onClick={() => setCameraPreset(p)}
-              className="px-1.5 py-1 rounded text-steel-200 hover:bg-white/10 transition"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-0.5">
+      <div className="pointer-events-auto sf-animate-in absolute top-3 left-3 max-w-[calc(100%-72px)] flex flex-col gap-1">
+        {/* Compact primary row (always clean, never blocks the building roof) */}
+        <div className="flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-obsidian/80 backdrop-blur-md border border-white/12 shadow-xl text-[10px]">
+          <span className="px-1.5 font-mono font-semibold uppercase tracking-wider text-accent hidden sm:inline">v4.9</span>
+          <div className="flex gap-0.5 border-r border-white/10 pr-1">
+            {(["summer", "autumn", "winter", "spring"] as const).map((sn) => (
+              <button
+                key={sn}
+                onClick={() => setSeason(sn)}
+                className={`px-2 py-1 rounded font-medium transition ${
+                  season === sn ? "bg-accent text-obsidian" : "text-steel-200 hover:bg-white/10"
+                }`}
+              >
+                {sn === "summer" ? "Лето" : sn === "autumn" ? "Осень" : sn === "winter" ? "Зима" : "Весна"}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-0.5 border-r border-white/10 pr-1">
+            {([
+              ["noon", "День", "clear_sky"],
+              ["golden", "Закат", "golden_hour"],
+              ["night", "Ночь", "night_env"],
+            ] as const).map(([tod, label, hdriId]) => (
+              <button
+                key={tod}
+                onClick={() => {
+                  setTimeOfDay(tod);
+                  setHdri({ enabled: true, preset: hdriId });
+                }}
+                className={`px-2 py-1 rounded font-medium transition ${
+                  timeOfDay === tod ? "bg-sky-500/30 text-sky-200 border border-sky-400/40" : "text-steel-200 hover:bg-white/10"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => setAutoTour((v) => !v)}
             className={`px-2 py-1 rounded font-medium transition ${
               autoTour ? "bg-emerald-500/30 text-emerald-300 border border-emerald-400/40" : "text-steel-200 hover:bg-white/10"
             }`}
-            title="Плавный авто-тур камеры вокруг объекта"
+            title="Плавный авто-тур камеры (Space)"
           >
             {autoTour ? "■ Тур" : "▶ Тур"}
           </button>
           <button
-            onClick={() => setFenceEnabled(!fenceEnabled)}
-            className={`px-2 py-1 rounded transition ${
-              fenceEnabled ? "bg-white/15 text-steel-100" : "text-steel-400 hover:bg-white/10"
+            onClick={() => setBarExpanded((v) => !v)}
+            className={`px-2 py-1 rounded font-medium border transition ${
+              barExpanded
+                ? "bg-white/20 border-white/25 text-white"
+                : "bg-white/5 border-white/10 text-steel-200 hover:bg-white/10"
             }`}
-            title="Забор по периметру с воротами"
+            title="Показать / скрыть дополнительные инструменты сцены"
           >
-            Забор
-          </button>
-          <button
-            onClick={() => {
-              autoPopulateSite();
-              pushToast("success", "Участок автоматически заполнен техникой и инфраструктурой");
-            }}
-            className="px-2 py-1 rounded bg-accent/15 hover:bg-accent/25 text-accent font-medium transition"
-            title="Автоматически расставить технику, фонари, деревья и КПП"
-          >
-            Авто-участок
-          </button>
-          <button
-            onClick={() => {
-              const url = captureSceneSnapshot("image/png", 0.95);
-              if (!url) return pushToast("error", "Не удалось сделать снимок");
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `steelform_${season}_${timeOfDay}.png`;
-              a.click();
-              pushToast("success", "PNG-снимок сохранён");
-            }}
-            className="px-2 py-1 rounded text-steel-200 hover:bg-white/10 transition"
-            title="Скачать снимок 3D-сцены"
-          >
-            PNG
+            {barExpanded ? "Скрыть ▴" : "Ещё ▾"}
           </button>
         </div>
+
+        {/* Collapsible secondary row */}
+        {barExpanded && (
+          <div className="sf-animate-in flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-obsidian/85 backdrop-blur-md border border-white/12 shadow-xl text-[10px]">
+            <div className="flex gap-0.5 border-r border-white/10 pr-1">
+              {([
+                ["clear", "Ясно"],
+                ["snowfall", "Снег"],
+                ["light_rain", "Дождь"],
+              ] as const).map(([w, label]) => (
+                <button
+                  key={w}
+                  onClick={() => setWeather(w)}
+                  className={`px-2 py-1 rounded transition ${
+                    weather === w ? "bg-white/20 text-white font-medium" : "text-steel-300 hover:bg-white/10"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-0.5 border-r border-white/10 pr-1">
+              {([
+                ["human_eye", "Глаз"],
+                ["iso", "Изо"],
+                ["top", "Верх"],
+              ] as const).map(([p, label]) => (
+                <button
+                  key={p}
+                  onClick={() => setCameraPreset(p)}
+                  className="px-2 py-1 rounded text-steel-200 hover:bg-white/10 transition"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setFenceEnabled(!fenceEnabled)}
+              className={`px-2 py-1 rounded transition ${
+                fenceEnabled ? "bg-white/15 text-steel-100" : "text-steel-400 hover:bg-white/10"
+              }`}
+              title="Забор по периметру с воротами"
+            >
+              Забор
+            </button>
+            <button
+              onClick={() => {
+                autoPopulateSite();
+                pushToast("success", "Участок автоматически заполнен техникой и инфраструктурой");
+              }}
+              className="px-2 py-1 rounded bg-accent/15 hover:bg-accent/25 text-accent font-medium transition"
+              title="Автоматически расставить технику, фонари, деревья и КПП"
+            >
+              Авто-участок
+            </button>
+            <button
+              onClick={() => {
+                clearSiteAssets();
+                pushToast("info", "Техника и объекты участка очищены");
+              }}
+              className="px-2 py-1 rounded text-red-300 hover:bg-red-500/20 transition"
+              title="Убрать всю технику и объекты с участка"
+            >
+              Очистить
+            </button>
+            <button
+              onClick={() => {
+                const url = captureSceneSnapshot("image/png", 0.95);
+                if (!url) return pushToast("error", "Не удалось сделать снимок");
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `steelform_${season}_${timeOfDay}.png`;
+                a.click();
+                pushToast("success", "PNG-снимок сохранён");
+              }}
+              className="px-2 py-1 rounded text-steel-200 hover:bg-white/10 transition"
+              title="Скачать снимок 3D-сцены"
+            >
+              PNG
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Compass indicator (North / East / South / West) */}
@@ -406,7 +468,7 @@ export function BuildingScene() {
 
       {/* Subtle interaction hint */}
       <div className="pointer-events-none hidden sm:flex items-center gap-2 absolute bottom-14 left-3 px-2.5 py-1 rounded-md bg-obsidian/65 backdrop-blur border border-white/10 text-[9.5px] font-mono text-steel-400">
-        <span>Клик: выбрать</span>·<span>Тянуть: двигать</span>·<span>Ctrl+K: команды</span>
+        <span>R: повернуть</span>·<span>Del: удалить</span>·<span>Space: тур</span>·<span>1–4: вид</span>·<span>Ctrl+K</span>
       </div>
 
       {/* Floating inspector bar for the selected 3D site object */}
